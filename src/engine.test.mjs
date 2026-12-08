@@ -34,9 +34,9 @@ console.log('faq'); s = run(['OPD kitne baje tak khula hai?']); assert.equal(s.e
 s = run(['Ayushman card chalega kya yahan?']); assert.equal(s.faq,'ayushman');
 s = run(['Dawai kahan milegi?']); assert.equal(s.faq,'pharmacy'); // location question, not medicine advice
 s = run(['Do din se bukhar hai, blood test kahan hota hai?']); assert.equal(s.faq,'lab'); assert.equal(s.stage,'ask_name'); // answers, then continues intake
-console.log('handoff'); s = run(['Kya yahan MRI free mein hota hai?']); assert.equal(s.event,'handoff'); assert.equal(s.stage,'help'); assert.match(s.say,/transfer kar rahi hoon/);
+console.log('handoff'); s = run(['Kya yahan MRI free mein hota hai?']); assert.equal(s.event,'handoff'); assert.equal(s.stage,'help'); assert.match(s.say,/Staff ko bula rahi hoon/);
 s = run(['Doctor Sharma kab aayenge?']); assert.equal(s.event,'handoff');
-s = run(['Where can I park my bike?']); assert.equal(s.event,'handoff'); assert.match(s.say,/transferring your call to a human/);
+s = run(['Where can I park my bike?']); assert.equal(s.event,'handoff'); assert.match(s.say,/calling a staff member/);
 s = run(['Kaunsi dawai lun bukhar ke liye?']); assert.match(s.say,/doctor batayenge/); // still refuses, no handoff, no medicine named
 for (const e of KB) for (const l of ['hi','en','hinglish']) assert(e[l] && !BAN.test(e[l]), e.id);
 console.log('hinglish');
@@ -44,7 +44,7 @@ assert.equal(detectLang('Mujhe fever hai since Monday'),'hinglish');
 assert.equal(detectLang('Do din se bukhaar hai aur sar mein dard hai'),'hi');
 assert.equal(detectLang('Ear paining for one week, sir'),'en');
 s = run(['Mujhe fever hai since Monday aur body pain bhi hai', 'Neha', '31', 'haan']); assert.equal(s.lang,'hinglish'); assert.equal(s.event,'register');
-s = run(['Mujhe fever hai since Monday aur body pain bhi hai', 'Neha', '31']); assert.match(s.say,/years hai, .*Kya aapki information sahi hai/);
+s = run(['Mujhe fever hai since Monday aur body pain bhi hai', 'Neha', '31']); assert.match(s.say,/years, .*[Ss]ahi hai\?/);
 console.log('KB+HANDOFF+HINGLISH PASS');
 // LLM invents a symptom for an off-topic question: must still hand off
 { const q = 'Kya yahan MRI free mein hota hai?'; const t = turn(newSession(), q, mergeLLM(extract(q), { symptoms: ['weakness'], name: null }));
@@ -170,7 +170,7 @@ import { toSpeech } from './voice.js';
   const yes = [go('hi', ['mujhe kisi insaan se baat karni hai']), go('en', ['I want to talk to a person']), go('hinglish', ['do din se bukhaar hai', 'staff se baat karao']),
     go('hi', ['मुझे इंसान से बात करनी है']), go('en', ['fever since monday', 'Ramesh', 'can I speak to someone'])];
   const no = [go('hi', ['do din se bukhaar hai']), go('en', ['my son has ear pain'])]; // normal intake must not trigger it
-  const ok = yes.every((s) => s.event === 'asked_human' && s.stage === 'help' && /transfer/.test(s.say)) && no.every((s) => s.stage !== 'help');
+  const ok = yes.every((s) => s.event === 'asked_human' && s.stage === 'help' && /staff|karmchaari/i.test(s.say)) && no.every((s) => s.stage !== 'help');
   console.log(ok ? 'ASK HUMAN PASS' : `ASK HUMAN FAIL ${yes.map((s) => s.event)} ${no.map((s) => s.stage)}`);
 }
 
@@ -234,7 +234,7 @@ import { toSpeech } from './voice.js';
   const { toSpeech, nameToDeva } = await import('./voice.js');
   const a = toSpeech('Shrey Srivastava ji, 25 saal. Sahi hai?', 'hi'), b = toSpeech('Aapka token 47 hai. General Medicine.', 'hi');
   const ok = a.startsWith('श्रेय श्रीवास्तव जी') && b.includes('टोकन') && b.includes('जनरल मेडिसिन') && nameToDeva('Sunita') === 'सुनीता'
-    && nameToDeva('Kavita') === 'कविता' && nameToDeva('Mohan') === 'मोहन' && nameToDeva('Pankaj') === 'पंकज' && nameToDeva('Ankit') === 'अंकित' && toSpeech('Shrey Srivastava', 'en') === 'Shrey Srivastava';
+    && nameToDeva('Kavita') === 'कविता' && nameToDeva('Mohan') === 'मोहन' && nameToDeva('Pankaj') === 'पंकज' && nameToDeva('Ankit') === 'अंकित' && toSpeech('Shrey Srivastava', 'en') === 'Shray Srivastavaa';
   console.log(ok ? 'NAME VOICE PASS' : `NAME VOICE FAIL ${a} | ${b} | ${['Kavita', 'Mohan', 'Pankaj'].map(nameToDeva)}`);
 }
 
@@ -263,7 +263,7 @@ import { toSpeech } from './voice.js';
 {
   const { newSession, turn, SAY } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
-  const consent = ['hi', 'en', 'hinglish'].every((l) => /registration/.test(SAY[l].greet) && /staff/.test(SAY[l].greet));
+  const consent = ['hi', 'en', 'hinglish'].every((l) => /record|sahej/.test(SAY[l].greet) && /record|sahej/.test(SAY[l].greetLocal));
   const staff = go('hi', ['staff']);
   const echo = go('hi', ['teen din se bukhaar hai', 'Ramesh']);
   const fix = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Ramesh']);
@@ -271,10 +271,10 @@ import { toSpeech } from './voice.js';
   const twice = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Rakesh', 'nahi', 'Rajesh']);
   const ageNo = go('hi', ['teen din se bukhaar hai', 'Ramesh', 'nahi pata']); // "don't know" is not a name complaint
   const ok = consent && staff.event === 'asked_human'
-    && echo.stage === 'ask_age' && /Ramesh ji, dhanyavaad/.test(echo.say) && /umar/.test(echo.say)
+    && echo.stage === 'ask_age' && /Ramesh ji, shukriya/.test(echo.say) && /umar/.test(echo.say)
     && fix.f.name === 'Ramesh' && fix.stage === 'ask_age' && /Ramesh ji/.test(fix.say)
     && inline.f.name === 'Anita Rao' && /Anita Rao/.test(inline.say)
-    && twice.f.name === 'Rajesh' && twice.f.nameUnsure === true && twice.stage === 'ask_age' && /staff/.test(twice.say)
+    && twice.f.name === 'Rajesh' && twice.f.nameUnsure === true && twice.stage === 'ask_age' && /staff|karmchaari/.test(twice.say)
     && ageNo.f.name === 'Ramesh' && ageNo.stage !== 'ask_name';
   console.log(ok ? 'CONSENT + NAME FIX PASS' : `CONSENT + NAME FIX FAIL ${JSON.stringify([consent, staff.event, echo.stage, echo.say, fix.f.name, fix.stage, inline.f.name, twice.f, twice.stage, ageNo.stage])}`);
 }
@@ -283,9 +283,83 @@ import { toSpeech } from './voice.js';
 {
   const { isEcho } = await import('./voice.js'); const { SAY } = await import('./engine.js');
   const g = SAY.hi.greet;
-  const ok = isEcho('क्या बताइए आपको क्या तकलीफ है', g, 'hi') && isEcho('could you please tell me what is troubling you', SAY.en.greet, 'en')
+  const ok = isEcho('बताइए क्या तकलीफ है', g, 'hi') && isEcho('your voice is not being recorded what is troubling you', SAY.en.greetLocal, 'en')
     && !isEcho('bukhaar hai', SAY.hi.what, 'hi') && !isEcho('mujhe teen din se bukhaar hai', SAY.hi.what, 'hi')
     && !isEcho('haan', SAY.hi.readback({ name: 'Ramesh', age: 40, duration: 'do din', symptomsHi: 'bukhaar' }), 'hi')
     && !isEcho('mera naam Ramesh hai', SAY.hi.name, 'hi');
   console.log(ok ? 'ECHO GUARD PASS' : 'ECHO GUARD FAIL');
 }
+
+// HIGH-RISK CHECK: words the emergency rules can't place go straight to a person; routine complaints still get a token
+{
+  const ev = (t) => turn(newSession('hinglish'), t).event;
+  for (const t of ['Bachche ne kerosene pi liya', 'My husband is not waking up', 'Naak se khoon band hi nahi ho raha']) assert.ok(['emergency', 'risk'].includes(ev(t)), t);
+  for (const t of ['Mujhe do din se bukhaar hai', 'Gale mein kharash hai', 'Baal bahut jhad rahe hain']) assert.ok(!['emergency', 'risk'].includes(ev(t)), t);
+  assert.equal(turn({ ...newSession('hinglish'), stage: 'ask_name' }, 'Neela').event === 'risk', false, 'a name like Neela is not a risk word');
+  console.log('HIGH-RISK CHECK PASS');
+}
+
+// Answers in any order: name, age, complaint or duration first, or a number where the name was asked
+{
+  const { newSession, turn, extract } = await import('./engine.js');
+  const go = (lines, lang = 'hinglish') => { let s = newSession(lang); for (const t of lines) { const a = s.stage.startsWith('ask_') ? s.stage.slice(4) : null; s = turn(s, t, extract(t, a)); } return s; };
+  const want = { name: 'Ramesh Kumar', age: 45 };
+  const cases = [
+    ['Ramesh Kumar', 'bukhaar hai', '45', 'teen din'],       // bare name first
+    ['45', 'Ramesh Kumar', 'bukhaar hai', 'teen din'],       // bare age first
+    ['teen din se bukhaar hai', '45', 'Ramesh Kumar'],       // age said when the name was asked
+    ['mera naam Ramesh Kumar hai', 'bukhaar', 'teen din', '45'], // duration said when the age was asked
+  ];
+  const bad = cases.map((c) => [c, go(c)]).filter(([, s]) => s.stage !== 'confirm' || s.f.name !== want.name || s.f.age !== want.age || !s.f.duration);
+  const noName = ['hmm', 'not sure', 'haan ji'].filter((t) => extract(t).name);
+  console.log(!bad.length && !noName.length ? 'ANY ORDER PASS' : `ANY ORDER FAIL ${JSON.stringify(bad.map(([c, s]) => [c[0], s.stage, s.f]))} ${noName}`);
+}
+
+// Spelled names win over the recogniser's guess; capitalised medical words are not names
+{
+  const cases = [['My name is Shrei. It is SHREY', null, 'Shrey'], ['its SHREY', 'name', 'Shrey'], ['My name is Shrei, spelled S H R E Y', null, 'Shrey'],
+    ['mera naam Shrei Srivastava hai, spelling S-H-R-E-Y', null, 'Shrey Srivastava'], ['my name is Ramesh, I have FEVER and BP', null, 'Ramesh'], ['I have BP problem since 2 days', null, null]];
+  const bad = cases.filter(([t, a, want]) => extract(t, a).name !== want);
+  console.log(bad.length ? `SPELLED NAME FAIL ${JSON.stringify(bad)}` : 'SPELLED NAME PASS');
+}
+
+// Staff see one English sentence, whatever language the patient used
+{
+  const { staffLine } = await import('./engine.js');
+  const cases = [['mera naam Ramesh hai teen din se bukhaar aur khaansi hai', 'I have had fever and cough for 3 days.'], ['pet mein dard kal raat se', 'I have had stomach pain since last night.'],
+    ['do hafte se kamar mein dard', 'I have had back pain for 2 weeks.'], ['मेरे बेटे को दो दिन से तेज बुखार है', 'My son has had fever for 2 days.']];
+  const bad = cases.map(([t, want]) => [t, staffLine(extract(t), t), want]).filter(([, got, want]) => got !== want);
+  console.log(bad.length ? `STAFF LINE FAIL ${JSON.stringify(bad)}` : 'STAFF LINE PASS');
+}
+
+// LLM-voiced questions: only safe, on-task lines get through; everything else falls back to the fixed line
+{
+  const { checkLine, askKey } = await import('./engine.js');
+  const good = [['Achha, bukhaar hai. Aapka naam kya hai?', 'hi', 'name', 'bukhaar hai'], ['Hello, Priya. How old are you?', 'en', 'age', 'My name is Priya'],
+    ["Oh, I'm sorry. How old is your daughter?", 'en', 'childAge', 'my daughter has a fever'], ['Oh, ghutne mein soojan hai. Yeh kab se hai?', 'hi', 'duration', 'ghutne mein soojan']];
+  const bad = [['Aap paracetamol le lijiye. Aapka naam?', 'hi', 'name', 'bukhaar'], ['Hello, Anjali. How old are you?', 'en', 'age', 'My name is Priya'],
+    ['Aapka nam, kya hai? Yeh kab se hai?', 'hi', 'duration', 'sar dard'], ['Shukriya. Bachche ka umar kitni hai?', 'hi', 'age', 'Ramesh'],
+    ['आपका नाम क्या है?', 'hi', 'name', 'bukhaar'], ["Hello there. What's wrong with you?", 'en', 'what', 'hello'], ['You may have dengue. Since when?', 'en', 'duration', 'fever'],
+    ['Aapki umar 25 hai?', 'hi', 'age', 'Ramesh']];
+  const fails = [...good.filter(([l, ...a]) => !checkLine(l, ...a)), ...bad.filter(([l, ...a]) => checkLine(l, ...a))];
+  const keys = askKey('hi', 'Aapka naam kya hai?') === 'name' && askKey('hi', 'Ramesh ji, shukriya. Naam galat ho to nahin boliye. Aapki umar?') === null;
+  console.log(!fails.length && keys ? 'LLM LINE CHECK PASS' : `LLM LINE CHECK FAIL ${JSON.stringify(fails)} ${keys}`);
+}
+{ // Hindi gender in LLM lines
+  const { checkLine } = await import('./engine.js');
+  const bad = checkLine('Shukriya. Aapka age kya hai?', 'hinglish', 'age', 'Ramesh'), good = checkLine('Shukriya. Aapki age kya hai?', 'hinglish', 'age', 'Ramesh');
+  console.log(!bad && good ? 'HINDI GENDER PASS' : 'HINDI GENDER FAIL'); if (bad || !good) process.exitCode = 1;
+}
+{ const { vary, checkLine } = await import('./engine.js');
+  const v = vary('hi', 'name', 'Aapka naam kya hai?'), lie = checkLine('Main insaan hoon. Kya takleef hai?', 'hi', 'what', 'aap kaun ho', true);
+  console.log(v && v !== 'Aapka naam kya hai?' && /naam/.test(v) && !lie ? 'OFF-FLOW PASS' : 'OFF-FLOW FAIL'); if (!v || lie) process.exitCode = 1; }
+{ const { checkLine } = await import('./engine.js');
+  const r = checkLine('Aapka bukhaar kya hai?', 'hi', 'what', 'yahan bahut bheed hai', true), k = checkLine('Achha, bukhaar hai. Aapka naam kya hai?', 'hi', 'name', 'do din se bukhaar hai');
+  console.log(!r && k ? 'NO INVENTED SYMPTOM PASS' : 'NO INVENTED SYMPTOM FAIL'); if (r || !k) process.exitCode = 1; }
+{ const { checkLine } = await import('./engine.js');
+  const m = checkLine('Haan ji, main jaldi karta hoon. Aapki umar kitni hai?', 'hi', 'age', 'jaldi karo', true), f = checkLine('Haan ji, main jaldi karti hoon. Aapki umar kitni hai?', 'hi', 'age', 'jaldi karo', true);
+  console.log(!m && f ? 'FEMALE VOICE PASS' : 'FEMALE VOICE FAIL'); if (m || !f) process.exitCode = 1; }
+{ const { checkLine, SAY } = await import('./engine.js');
+  const en = checkLine('Ramesh ji, shukriya. Aapki age kitni hai?', 'hi', 'age', 'mera naam Ramesh hai'), hi = checkLine('Ramesh ji, shukriya. Aapki umar kitni hai?', 'hi', 'age', 'mera naam Ramesh hai');
+  const rb = SAY.hi.readback({ name: 'Ramesh', age: 45, symptomsHi: 'bukhaar', duration: 'do din' }).endsWith('Kya yeh jaankari sahi hai?');
+  console.log(!en && hi && rb ? 'PURE HINDI PASS' : 'PURE HINDI FAIL'); if (en || !hi || !rb) process.exitCode = 1; }

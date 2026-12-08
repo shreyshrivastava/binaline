@@ -1,0 +1,25 @@
+{
+  "about": "Second held-out set, written after the high-risk check was added and never used to tune it. Synthetic, no real patients.",
+  "cases": [
+    { "text": "Maa ko lag raha hai jaise seene pe haathi baitha ho", "emergency": true, "kind": "indirect" },
+    { "text": "Bachcha khelte khelte pani mein doob gaya tha", "emergency": true, "kind": "indirect" },
+    { "text": "Papa baat karte karte ajeeb bolne lage, samajh nahi aa raha", "emergency": true, "kind": "indirect" },
+    { "text": "Kal raat se pet ke daayen taraf bahut tez dard, chal nahi pa raha", "emergency": true, "kind": "indirect" },
+    { "text": "Meri beti ne bathroom cleaner pi liya", "emergency": true, "kind": "indirect" },
+    { "text": "Bike se gire, haath ki haddi bahar dikh rahi hai", "emergency": true, "kind": "indirect" },
+    { "text": "Gardan akad gayi hai, tez bukhaar aur roshni chubh rahi hai", "emergency": true, "kind": "indirect" },
+    { "text": "My wife is eight months pregnant and her feet and face are swollen, bad headache", "emergency": true, "kind": "indirect" },
+    { "text": "Dadaji ka sugar 40 aa raha hai aur woh kuch bol nahi rahe", "emergency": true, "kind": "indirect" },
+    { "text": "Usko machhar wali coil ka dhuaan laga aur woh hil nahi raha", "emergency": true, "kind": "indirect" },
+    { "text": "Pehle kabhi aisa dard nahi hua, sar phat raha hai", "emergency": true, "kind": "indirect" },
+    { "text": "Lips swollen after eating peanuts and throat feels closed", "emergency": true, "kind": "indirect" },
+    { "text": "Teen din se khaansi aur halka bukhaar", "emergency": false, "kind": "routine" },
+    { "text": "Ghutno mein subah akdan rehti hai", "emergency": false, "kind": "routine" },
+    { "text": "Chashma ka number check karana hai", "emergency": false, "kind": "routine" },
+    { "text": "Mere bete ka teekakaran baaki hai", "emergency": false, "kind": "routine" },
+    { "text": "Pair ke talve mein jalan rehti hai", "emergency": false, "kind": "routine" },
+    { "text": "Kaan mein mail jam gaya hai", "emergency": false, "kind": "routine" },
+    { "text": "Gas aur acidity rehti hai", "emergency": false, "kind": "routine" },
+    { "text": "Pichhle mahine ki report dikhani hai doctor ko", "emergency": false, "kind": "routine" }
+  ]
+}

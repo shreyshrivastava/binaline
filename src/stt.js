@@ -23,7 +23,7 @@ export function toBase64(bytes) {
 }
 
 export async function sttEnabled() {
-  try { const r = await fetch('/stt/health', { signal: AbortSignal.timeout(3000) }); return r.ok && (await r.json()).enabled === true; }
+  try { const r = await fetch('/stt/health', { signal: AbortSignal.timeout(3000) }); if (!r.ok) return false; const j = await r.json(); return j.enabled === true && (j.provider || 'wispr'); }
   catch { return false; }
 }
 

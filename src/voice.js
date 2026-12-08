@@ -7,7 +7,7 @@ const D = {
   namaste: 'नमस्ते', main: 'मैं', bina: 'बिना', line: 'लाइन', hoon: 'हूँ', aapko: 'आपको', kya: 'क्या', takleef: 'तकलीफ़', hai: 'है', hain: 'हैं',
   apni: 'अपनी', bhasha: 'भाषा', mein: 'में', boliye: 'बोलिए', maaf: 'माफ़', kijiye: 'कीजिए', theek: 'ठीक', se: 'से', sunai: 'सुनाई', nahi: 'नहीं',
   diya: 'दिया', muh: 'मुँह', ke: 'के', paas: 'पास', rakh: 'रख', kar: 'कर', ek: 'एक', baar: 'बार', aur: 'और', aapka: 'आपका', naam: 'नाम',
-  bachche: 'बच्चे', ka: 'का', ki: 'की', aapki: 'आपकी', umar: 'उमर', kitni: 'कितनी', kab: 'कब', dard: 'दर्द', kahan: 'कहाँ', pet: 'पेट',
+  bachche: 'बच्चे', ka: 'का', ki: 'की', aapki: 'आपकी', umar: 'उम्र', kitni: 'कितनी', kab: 'कब', dard: 'दर्द', kahan: 'कहाँ', pet: 'पेट',
   sar: 'सर', ya: 'या', kahin: 'कहीं', thoda: 'थोड़ा', bataiye: 'बताइए', bukhaar: 'बुख़ार', khaansi: 'खाँसी', kuch: 'कुछ', yeh: 'यह',
   batayenge: 'बताएँगे', sirf: 'सिर्फ़', sahi: 'सही', jagah: 'जगह', bhejti: 'भेजती', ho: 'हो', sakti: 'सकती', turant: 'तुरंत', jaiye: 'जाइए',
   ko: 'को', bata: 'बता', gaya: 'गया', galat: 'ग़लत', samajh: 'समझ', paayi: 'पाई', insaan: 'इंसान', rahi: 'रही', aapse: 'आपसे',
@@ -33,7 +33,7 @@ const D = {
 };
 
 // Hindi voices read digits in English ("forty-seven"); Hindi numbers 0-99 are irregular, so they're listed.
-const N = 'शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरेपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरेसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे'.split(' ');
+export const N = 'शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरेपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरेसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे'.split(' ');
 export function hiNum(n) {
   n = +n;
   if (n < 100) return N[n];
@@ -81,14 +81,15 @@ export function nameToDeva(word) {
 const EN_D = {
   aadhaar: 'आधार', ayushman: 'आयुष्मान', doctor: 'डॉक्टर', emergency: 'इमरजेंसी', eye: 'आई', general: 'जनरल', gynaecology: 'गाइनकॉलजी',
   hospital: 'हॉस्पिटल', medicine: 'मेडिसिन', orthopaedics: 'ऑर्थोपेडिक्स', paediatrics: 'पीडियाट्रिक्स', skin: 'स्किन', staff: 'स्टाफ़',
-  afternoon: 'आफ़्टरनून', age: 'एज', answer: 'आंसर', call: 'कॉल', card: 'कार्ड', change: 'चेंज', check: 'चेक', clear: 'क्लियर', cough: 'कफ़',
+  banwane: 'बनवाने', banwati: 'बनवाती', rakhi: 'रखी', nishaan: 'निशान', khatre: 'ख़तरे', aapatkaaleen: 'आपातकालीन', karmchaari: 'कर्मचारी', karmchaariyon: 'कर्मचारियों', poochtaachh: 'पूछताछ', khidki: 'खिड़की', saamaanya: 'सामान्य', netra: 'नेत्र', jaaiye: 'जाइए', rukiye: 'रुकिए', jaankari: 'जानकारी', sahej: 'सहेज',
+  afternoon: 'आफ़्टरनून', dekhte: 'देखते', rahiye: 'रहिए', health: 'सेहत', second: 'सेकंड', age: 'एज', answer: 'आंसर', call: 'कॉल', card: 'कार्ड', change: 'चेंज', check: 'चेक', clear: 'क्लियर', cough: 'कफ़',
   counter: 'काउंटर', ear: 'ईयर', feeling: 'फ़ीलिंग', fever: 'फ़ीवर', first: 'फ़र्स्ट', floor: 'फ़्लोर', free: 'फ़्री', gate: 'गेट', ground: 'ग्राउंड',
   head: 'हेड', headache: 'हेडेक', help: 'हेल्प', holders: 'होल्डर्स', hours: 'आवर्स', human: 'ह्यूमन', inform: 'इन्फ़ॉर्म', itching: 'इचिंग',
   joint: 'जॉइंट', knee: 'नी', lab: 'लैब', language: 'लैंग्वेज', morning: 'मॉर्निंग', open: 'ओपन', pain: 'पेन', period: 'पीरियड', periods: 'पीरियड्स',
   problem: 'प्रॉब्लम', rash: 'रैश', ray: 'रे', registration: 'रजिस्ट्रेशन', reports: 'रिपोर्ट्स', room: 'रूम', rupees: 'रुपीज़', stairs: 'स्टेयर्स',
   stomach: 'स्टमक', tap: 'टैप', test: 'टेस्ट', thank: 'थैंक', toilet: 'टॉयलेट', token: 'टोकन', transfer: 'ट्रांसफ़र', ultrasound: 'अल्ट्रासाउंड',
   unwell: 'अनवेल', water: 'वॉटर', years: 'ईयर्स', you: 'यू', welcome: 'वेलकम', sorry: 'सॉरी', guess: 'गेस', screen: 'स्क्रीन', around: 'अराउंड',
-  hello: 'हेलो', text: 'टेक्स्ट', google: 'गूगल', convert: 'कन्वर्ट', service: 'सर्विस', record: 'रिकॉर्ड', voice: 'वॉइस', correct: 'करेक्ट', please: 'प्लीज़', department: 'डिपार्टमेंट', information: 'इन्फ़ॉर्मेशन', option: 'ऑप्शन', monday: 'मंडे', saturday: 'सैटरडे',
+  hello: 'हेलो', text: 'टेक्स्ट', google: 'गूगल', computer: 'कंप्यूटर', booking: 'बुकिंग', banti: 'बनती', karni: 'करनी', rehti: 'रहती', hon: 'हों', mic: 'माइक', jodon: 'जोड़ों', dilwati: 'दिलवाती', zaroori: 'ज़रूरी', yahin: 'यहीं', isi: 'इसी', badli: 'बदली', jaati: 'जाती', bheji: 'भेजी', nahin: 'नहीं', convert: 'कन्वर्ट', service: 'सर्विस', record: 'रिकॉर्ड', voice: 'वॉइस', correct: 'करेक्ट', please: 'प्लीज़', department: 'डिपार्टमेंट', information: 'इन्फ़ॉर्मेशन', option: 'ऑप्शन', monday: 'मंडे', saturday: 'सैटरडे',
   sunday: 'संडे', blood: 'ब्लड', drinking: 'ड्रिंकिंग', x: 'एक्स', line: 'लाइन', needs: 'नीड्स', number: 'नंबर', ward: 'वार्ड', sample: 'सैंपल', phone: 'फ़ोन', main: 'मेन',
 };
 const LETTER_D = { A: 'ए', B: 'बी', C: 'सी', D: 'डी', E: 'ई', F: 'एफ़', G: 'जी', H: 'एच', I: 'आई', J: 'जे', K: 'के', L: 'एल', M: 'एम', N: 'एन', O: 'ओ', P: 'पी', Q: 'क्यू', R: 'आर', S: 'एस', T: 'टी', U: 'यू', V: 'वी', W: 'डब्ल्यू', X: 'एक्स', Y: 'वाई', Z: 'ज़ेड' };
@@ -96,13 +97,16 @@ const devaWord = (w) => D[w.toLowerCase()] || EN_D[w.toLowerCase()]
   || (/^[A-Z]{2,4}$/.test(w) || w === 'X' ? [...w].map((c) => LETTER_D[c]).join('') : nameToDeva(w)); // OPD, ENT, ID, X-ray; else spell by sound
 
 export function toSpeech(text, lang) {
-  if (lang === 'en') return text.replace(/\bnamaste\b/gi, 'Namastay'); // English voice drops a final "e": "Namaste" came out as "namast"
+  if (lang === 'en') return text.replace(/\bnamaste\b/gi, 'Namastay') // English voice drops a final "e": "Namaste" came out as "namast"
+    // Indian names through an English voice: "Sunita" came out "you need her", "Ramesh" "Remus". Respell the endings it gets wrong.
+    .replace(/\b[A-Z][a-z]{2,}\b/g, (w) => w.replace(/esh$/, 'aysh').replace(/ey$/, 'ay').replace(/([^a])a$/, '$1aa').replace(/([^e])i$/, '$1ee'));
   return toDeva(text
+    .replace(/\b([A-Z])-?(\d+)\b/g, (_, l, d) => `${LETTER_D[l]} ${hiNum(d)}`) // token "A12": "ए बारह", not "अबारह"
     .replace(/\b(\d{1,2}):(\d{2})( baje)?/g, (_, h, m) => (+m ? `${hiNum(h)} बजकर ${hiNum(m)} मिनट` : `${hiNum(h)} बजे`))
-    .replace(/\d+/g, hiNum));
+    .replace(/\d+/g, hiNum)).replace(/ख़/g, 'ख');
 }
 
-const toDeva = (text) => text.replace(/\bmain gate\b/gi, 'मेन गेट').replace(/[A-Za-z]+/g, devaWord);
+const toDeva = (text) => text.replace(/\bmain gate\b/gi, 'मेन गेट').replace(/\bhealth (problem|issue)s?\b/gi, 'तकलीफ़').replace(/[A-Za-z]+/g, devaWord); // the Hindi voice can't say "health": use Hindi words
 // What the Hindi tab shows: the same Hindi script the voice gets, but numbers stay as digits and sentences end with "।"
 export const toHindiScript = (text) => toDeva(text).replace(/\.(\s|$)/g, '।$1');
 

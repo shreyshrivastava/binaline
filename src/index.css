@@ -31,3 +31,14 @@ button:not(:disabled):active{transform:scale(.96)}
 .listen-dot{animation:dot 1.2s ease-in-out infinite}
 @keyframes dot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.wave-bar,.listen-ring,.listen-dot{animation:none}.wave-bar{height:60%}}
+.tv-flash{animation:tvflash 1s ease-in-out 4}@keyframes tvflash{50%{transform:scale(1.03)}}@media (prefers-reduced-motion:reduce){.tv-flash{animation:none}}
+.orb-halo{background:radial-gradient(circle,rgba(37,211,102,.25),transparent 70%);opacity:.6}
+.orb-listening .orb-halo{background:radial-gradient(circle,rgba(239,68,68,.4),transparent 70%);animation:orbpulse 1.2s ease-out infinite}
+.orb-speaking .orb-halo{animation:orbpulse 1.8s ease-in-out infinite}
+.orb-thinking{animation:orbspin 1.6s linear infinite}
+.orb-idle{animation:orbbreathe 3s ease-in-out infinite}
+.orb-bar{height:30%;animation:wave .8s ease-in-out infinite}
+@keyframes orbpulse{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+@keyframes orbbreathe{50%{transform:scale(1.04)}}
+@keyframes orbspin{50%{transform:scale(.96)}}
+@media (prefers-reduced-motion:reduce){.orb-halo,.orb-thinking,.orb-idle,.orb-bar{animation:none}.orb-bar{height:60%}}

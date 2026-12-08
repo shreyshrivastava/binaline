@@ -1,0 +1,166 @@
+// Bina Line queue server: one SQLite file on the hospital computer, shared by the kiosk, staff screen and hall TV.
+//   GET  /api/queue            hall view (token, dept, status only: no names)  · with X-Staff-Pin: full records
+//   GET  /api/events[?pin=]    the same, pushed live (Server-Sent Events)
+//   POST /api/patients         kiosk registers a patient; the server gives the token
+//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings
+//   GET  /api/setup            {needed, hospital}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN
+// Needs Node 22+ (built-in node:sqlite). Run: node server/index.mjs
+import http from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { opdSlot } from '../src/engine.js';
+
+const PORT = +(process.env.API_PORT || 3031);
+const DB = process.env.DB_PATH || 'data/binaline.db';
+
+mkdirSync(dirname(DB), { recursive: true });
+const db = new DatabaseSync(DB);
+db.exec(`CREATE TABLE IF NOT EXISTS patients (id TEXT PRIMARY KEY, token INTEGER UNIQUE NOT NULL, rec TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+
+const SEED = [
+  ['Sunita Devi', 45, 'Bukhaar aur badan dard, 3 din', 'General Medicine', 'green'],
+  ['Mohd. Irfan', 38, 'Khaansi, 1 hafta', 'General Medicine', 'green'],
+  ['Kamla Bai', 71, 'Kamzori aur chakkar, 2 din', 'General Medicine', 'amber'],
+  ['Priya (bachchi)', 4, 'Bukhaar aur dast, 2 din', 'Paediatrics', 'amber'],
+  ['Arjun (bachcha)', 9, 'Kaan mein dard, kal se', 'Paediatrics', 'green'],
+  ['Rajesh Yadav', 52, 'Ghutne mein dard, 1 mahina', 'Orthopaedics', 'green'],
+  ['Selvi R.', 34, 'Kamar dard, 2 hafte', 'Orthopaedics', 'green'],
+  ['Bablu Kumar', 27, 'Gale mein dard, 4 din', 'ENT', 'green'],
+  ['Rekha Sharma', 29, 'Mahwari ki takleef, 1 mahina', 'Gynaecology', 'green'],
+  ['Anil Patil', 41, 'Khujli aur daane, 2 hafte', 'Skin', 'green'],
+  ['Gopal Das', 66, 'Aankh dhundli, 3 mahine', 'Eye', 'amber'],
+  ['Unknown (staff called)', null, 'Seene mein dard, paseena', 'Emergency', 'red'],
+];
+const seed = () => SEED.map(([name, age, symptoms, dept, urgency], i) => ({ id: `seed${i}`, token: 20 + i, name, age, symptoms, dept, urgency,
+  status: dept === 'Emergency' ? 'emergency' : 'waiting', at: Date.now() - (12 - i) * 60000, summary: `${name}, ${age ?? '?'} yrs. ${symptoms}. Registered by staff (sample data).` }));
+
+const all = () => db.prepare('SELECT rec FROM patients ORDER BY token').all().map((r) => JSON.parse(r.rec));
+const put = (p) => db.prepare('INSERT OR REPLACE INTO patients (id, token, rec) VALUES (?, ?, ?)').run(p.id, p.token, JSON.stringify(p));
+const wipe = () => db.exec('DELETE FROM patients');
+const today = () => new Date().toDateString();
+const setMeta = (k, v) => db.prepare('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)').run(k, v);
+const getMeta = (k) => db.prepare('SELECT v FROM meta WHERE k = ?').get(k)?.v;
+// The hall TV and the kiosk never get names or complaints
+const hall = (q) => q.map(({ id, token, dept, status, at }) => ({ id, token, dept, status, at }));
+
+// Staff PIN: set on the first-run setup screen and stored hashed; STAFF_PIN in the environment overrides it (and skips setup)
+const ENV_PIN = process.env.STAFF_PIN ? String(process.env.STAFF_PIN) : null;
+const hashPin = (pin, salt = randomBytes(16).toString('hex')) => `${salt}:${scryptSync(pin, salt, 32).toString('hex')}`;
+const pinOk = (pin) => {
+  if (typeof pin !== 'string' || !pin) return false;
+  if (ENV_PIN) return pin === ENV_PIN;
+  const [salt, h] = (getMeta('pin') || '').split(':');
+  return !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(pin, salt, 32));
+};
+const setupNeeded = () => !ENV_PIN && !getMeta('pin');
+const validPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
+// 5 wrong PINs lock staff login for a minute, so a 4-digit PIN can't be guessed by trying them all
+let fails = 0, lockedUntil = 0;
+function checkPin(pin) {
+  if (pin == null) return false;
+  if (Date.now() < lockedUntil) return 'locked';
+  if (pinOk(pin)) { fails = 0; return true; }
+  if (++fails >= 5) { fails = 0; lockedUntil = Date.now() + 60_000; }
+  return false;
+}
+
+if (!getMeta('day')) setMeta('day', today()); // a new install starts with an empty queue; staff can load sample data with "Reset sample data"
+
+const clients = new Set(); // { res, staff }
+function broadcast() {
+  const q = all(), pub = JSON.stringify(hall(q)), full = JSON.stringify(q);
+  for (const c of clients) c.res.write(`data: ${c.staff ? full : pub}\n\n`);
+}
+
+// End-of-day purge: patient records never outlive the OPD day
+function purgeIfNewDay() {
+  if (getMeta('day') === today()) return;
+  wipe(); setMeta('day', today()); broadcast();
+  console.log('New day: patient records deleted');
+}
+purgeIfNewDay(); // also on start: a computer switched on next morning starts clean
+setInterval(purgeIfNewDay, 60_000).unref();
+
+function add(p) {
+  const q = all();
+  const token = Math.max(41, ...q.map((x) => x.token)) + 1;
+  const ahead = q.filter((x) => x.dept === p.dept && (x.status === 'waiting' || x.status === 'booked')).length; // booked-from-home patients will be there too
+  const rec = { status: 'waiting', ...p, id: `p${Date.now()}${Math.random().toString(36).slice(2, 6)}`, token, at: Date.now(), ahead, eta: opdSlot(Date.now(), ahead).getTime() };
+  put(rec); return rec;
+}
+const STR = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+const clean = (p) => ({ name: STR(p.name, 60) || 'Unknown', age: Number.isFinite(p.age) ? Math.max(0, Math.min(120, p.age)) : null,
+  symptoms: STR(p.symptoms, 300) || '', dept: STR(p.dept, 40) || 'Needs help', urgency: ['red', 'amber', 'green'].includes(p.urgency) ? p.urgency : 'green',
+  status: ['waiting', 'emergency', 'help', 'booked'].includes(p.status) ? p.status : 'waiting', summary: STR(p.summary, 1000) || '' });
+
+const PATCHABLE = ['status', 'dept'];
+const OPS = {
+  update: ({ id, patch }) => { const p = all().find((x) => x.id === id); if (p) put({ ...p, ...Object.fromEntries(PATCHABLE.filter((k) => typeof patch?.[k] === 'string').map((k) => [k, patch[k].slice(0, 40)])) }); },
+  rename: ({ id, name }) => { const p = all().find((x) => x.id === id); const n = STR(name, 60); if (p && n) put({ ...p, name: n, summary: (p.summary || '').split(p.name).join(n) }); },
+  callNext: ({ dept }) => { const p = all().find((x) => x.dept === dept && x.status === 'waiting'); if (p) put({ ...p, status: 'called' }); },
+  reset: () => { wipe(); seed().forEach(put); },
+  endDay: () => wipe(),
+};
+
+const body = (req) => new Promise((ok, bad) => {
+  let s = ''; req.on('data', (c) => { s += c; if (s.length > 20_000) { bad(new Error('too big')); req.destroy(); } });
+  req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { bad(e); } });
+});
+const json = (res, code, v) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(v)); };
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const sent = req.headers['x-staff-pin'] ?? url.searchParams.get('pin');
+  const chk = checkPin(sent), staff = chk === true;
+  const denied = (res) => json(res, chk === 'locked' ? 429 : 401, { error: chk === 'locked' ? 'too many wrong PINs; wait a minute' : setupNeeded() ? 'set up first' : 'wrong PIN' });
+  try {
+    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '' });
+    if (req.method === 'POST' && url.pathname === '/api/setup') {
+      if (!setupNeeded()) return json(res, 403, { error: 'already set up; change settings from the staff screen' });
+      const { pin, hospital } = await body(req);
+      if (!validPin(pin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
+      setMeta('pin', hashPin(pin)); setMeta('hospital', STR(hospital, 80)?.trim() || '');
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/queue') {
+      if (sent != null && !staff) return denied(res);
+      return json(res, 200, staff ? all() : hall(all()));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/events') {
+      if (sent != null && !staff) return denied(res);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      const c = { res, staff }; clients.add(c);
+      res.write(`data: ${JSON.stringify(staff ? all() : hall(all()))}\n\n`);
+      const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
+      req.on('close', () => { clearInterval(ping); clients.delete(c); });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/patients') {
+      const rec = add(clean(await body(req)));
+      broadcast();
+      return json(res, 200, { id: rec.id, token: rec.token, dept: rec.dept, ahead: rec.ahead, eta: rec.eta }); // the kiosk only learns its own ticket
+    }
+    if (req.method === 'POST' && url.pathname === '/api/rename') { // the patient fixes their own name at the kiosk, right after registering
+      const { id, name } = await body(req); const p = all().find((x) => x.id === id);
+      if (!p || Date.now() - p.at > 5 * 60_000) return json(res, 403, { error: 'too late; ask staff' });
+      OPS.rename({ id, name }); broadcast(); return json(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/op') {
+      if (!staff) return denied(res);
+      const { op, ...args } = await body(req);
+      if (op === 'settings') { // hospital name and/or a new PIN
+        if (args.newPin != null && !validPin(args.newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
+        if (args.newPin != null && ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' });
+        if (args.newPin != null) setMeta('pin', hashPin(args.newPin));
+        if (typeof args.hospital === 'string') setMeta('hospital', args.hospital.slice(0, 80).trim());
+        return json(res, 200, { ok: true });
+      }
+      if (!OPS[op]) return json(res, 400, { error: 'unknown op' });
+      OPS[op](args); broadcast(); return json(res, 200, { ok: true });
+    }
+    json(res, 404, { error: 'not found' });
+  } catch (e) { json(res, 400, { error: String(e.message || e) }); }
+}).listen(PORT, '0.0.0.0', () => console.log(`Bina Line queue server on :${PORT} (db ${DB})`));

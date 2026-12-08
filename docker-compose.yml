@@ -8,12 +8,12 @@ services:
     image: ollama/ollama:latest
     environment:
       - OLLAMA_HOST=ollama:11434
-    entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull ${OLLAMA_MODEL:-qwen2.5:1.5b}"]
+    entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull ${OLLAMA_MODEL:-gemma3:4b}"]
     depends_on:
       - ollama
   tts:
     # Kokoro-82M Hindi voice (Apache 2.0), CPU only; model is built into the image.
-    # Optional Wispr Flow speech-to-text: set WISPR_API_KEY to turn it on; empty = Chrome's recogniser.
+    # Speech-to-text: Hindi Whisper runs here, offline. Set WISPR_API_KEY to use Wispr Flow instead.
     build: ./tts
     environment:
       - WISPR_API_KEY=${WISPR_API_KEY:-}
@@ -22,8 +22,14 @@ services:
       context: .
       args:
         OLLAMA_URL: http://ollama:11434
-        OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+        OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
         TTS_URL: http://tts:8880
+    environment:
+      - STAFF_PIN=${STAFF_PIN:-}  # empty = choose the PIN on the first-run setup screen
+      - DB_PATH=/data/binaline.db
+      - TZ=${TZ:-Asia/Kolkata}  # OPD hours, token times and the end-of-day wipe follow local time, not UTC
+    volumes:
+      - queue:/data  # patient queue survives restarts; deleted at the end of each OPD day
     ports:
       - "3000:3000"
     depends_on:
@@ -31,3 +37,4 @@ services:
       - tts
 volumes:
   ollama: {}
+  queue: {}

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "api": "node server/index.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node src/engine.test.mjs"
+    "test": "node src/engine.test.mjs && node server/server.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
