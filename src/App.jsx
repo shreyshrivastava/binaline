@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary } from './engine.js';
-import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, saveSettings } from './store.js';
+import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, saveSettings } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
 import { sttEnabled, recordAnswer, transcribe } from './stt.js';
@@ -672,13 +672,15 @@ function useHospital() {
 function Setup({ onDone }) { // eslint-disable-line react/prop-types
   const [f, setF] = useState({ hospital: '', pin: '', pin2: '' });
   const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setErr('');
     if (!/^\d{4,8}$/.test(f.pin)) return setErr('PIN must be 4 to 8 digits');
     if (f.pin !== f.pin2) return setErr('The two PINs do not match');
-    try { await setup(f.pin, f.hospital); onDone(); } catch (x) { setErr(x.message); }
+    try { setCode(await setup(f.pin, f.hospital)); } catch (x) { setErr(x.message); }
   };
+  if (code) return <RecoveryCode code={code} onDone={onDone} />;
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
   return (
     <form onSubmit={submit} className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
@@ -693,6 +695,55 @@ function Setup({ onDone }) { // eslint-disable-line react/prop-types
       {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
       <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Finish setup</button>
       <p className="text-xs text-stone-500 mt-3">Then open this address on the kiosk (Patient), the staff computer (Staff) and the hall TV (Display). Patient records are deleted automatically at the end of each day.</p>
+    </form>
+  );
+}
+
+// Shown once, right after setup or a recovery: the only way back in if the PIN is forgotten
+function RecoveryCode({ code, onDone }) { // eslint-disable-line react/prop-types
+  return (
+    <div className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
+      <h2 className="text-2xl font-extrabold text-stone-900">Write down your recovery code</h2>
+      <p className="text-stone-500 mt-2 mb-5">If anyone forgets the staff PIN, this code sets a new one. It is shown only once and stored scrambled, so nobody can read it back later, including us. Keep it somewhere safe, away from the kiosk.</p>
+      <p className="font-mono text-3xl font-bold tracking-widest text-center text-[#075E54] bg-[#075E54]/5 rounded-2xl py-5 select-all" aria-label="Recovery code">{code}</p>
+      <button onClick={onDone} className="mt-6 w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">I have written it down</button>
+    </div>
+  );
+}
+
+// Forgot the PIN: recovery code + a new PIN. Lost the code too: a fresh setup from the hospital computer
+function ForgotPin({ onDone, onBack }) { // eslint-disable-line react/prop-types
+  const [f, setF] = useState({ code: '', pin: '', pin2: '' });
+  const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault(); setErr('');
+    if (!/^\d{4,8}$/.test(f.pin)) return setErr('PIN must be 4 to 8 digits');
+    if (f.pin !== f.pin2) return setErr('The two PINs do not match');
+    try { setCode(await recover(f.code, f.pin)); } catch (x) { setErr(x.message); }
+  };
+  if (code) return <RecoveryCode code={code} onDone={onDone} />;
+  const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
+  return (
+    <form onSubmit={submit} className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
+      <h2 className="text-2xl font-extrabold text-stone-900">Forgot the PIN?</h2>
+      <p className="text-stone-500 mt-2 mb-5">Enter the recovery code you wrote down at setup, then choose a new PIN.</p>
+      <label className="block text-sm font-semibold mb-1" htmlFor="rc">Recovery code</label>
+      <input id="rc" autoFocus autoComplete="off" value={f.code} onChange={set('code')} placeholder="ABCD-EFGH-JKLM" className={field + ' font-mono uppercase'} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="rp1">New staff PIN (4 to 8 digits)</label>
+      <input id="rp1" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="rp2">Type the new PIN again</label>
+      <input id="rp2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
+      {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
+      <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Set new PIN</button>
+      <button type="button" onClick={onBack} className="mt-3 w-full min-h-[48px] rounded-full border border-stone-300 cursor-pointer">Back to login</button>
+      <details className="mt-5 text-sm text-stone-600">
+        <summary className="cursor-pointer font-semibold">Lost the recovery code too?</summary>
+        <p className="mt-2">Start a new setup from the hospital computer that runs Bina Line. This forgets the PIN, the hospital name and today's patient records. In a terminal on that computer, run:</p>
+        <code className="block mt-2 p-3 rounded-xl bg-stone-100 text-xs break-all">docker compose exec web node server/index.mjs --new-setup</code>
+        <p className="mt-2">Then open the staff screen again to set it up.</p>
+      </details>
     </form>
   );
 }
@@ -731,9 +782,11 @@ function StaffGate() {
   const [ok, setOk] = useState(!!getPin());
   const [pin, setPinIn] = useState('');
   const [err, setErr] = useState('');
+  const [forgot, setForgot] = useState(false);
   if (h.loading) return null; // don't flash the login before we know if this is a new install
   if (h.needed) return <Setup onDone={() => { reload(); setOk(true); }} />;
   if (ok) return <Dashboard hospital={h.hospital} onSaved={reload} onLogout={() => { logout(); setOk(false); }} />;
+  if (forgot) return <ForgotPin onDone={() => { setForgot(false); setOk(true); }} onBack={() => setForgot(false)} />;
   const submit = async (e) => { e.preventDefault(); setErr(''); try { (await login(pin)) ? setOk(true) : setErr('Wrong PIN'); } catch { setErr('Queue server not reachable'); } };
   return (
     <form onSubmit={submit} className="max-w-sm mx-auto mt-20 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
@@ -742,6 +795,7 @@ function StaffGate() {
       <input id="pin" type="password" inputMode="numeric" autoComplete="off" autoFocus value={pin} onChange={(e) => setPinIn(e.target.value)} className="w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]" />
       {err && <p role="alert" className="text-red-700 text-sm mt-2">{err}</p>}
       <button className="mt-5 w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Open queue</button>
+      <button type="button" onClick={() => setForgot(true)} className="mt-3 w-full min-h-[44px] text-[#075E54] font-semibold underline-offset-4 hover:underline cursor-pointer">Forgot PIN?</button>
     </form>
   );
 }

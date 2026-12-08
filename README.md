@@ -77,13 +77,21 @@ Then open **http://localhost:3000** in Chrome (desktop or Android) and allow the
 ### Setting up at a new hospital
 
 1. **One computer runs Bina Line.** Any laptop or desktop with 8 GB of RAM and Docker will do; it doesn't need a graphics card. Run `docker compose up` once while you have good internet (the first download is about 7 GB). After that it starts in under a minute.
-2. **Open http://localhost:3000/#staff on that computer.** A new install shows **Set up Bina Line**: type the hospital or clinic name and choose a 4 to 8 digit staff PIN (twice). That's the whole setup. Nobody else can run it again; the PIN and name can be changed later under **Settings** on the staff screen.
+2. **Open http://localhost:3000/#staff on that computer.** A new install shows **Set up Bina Line**: type the hospital or clinic name and choose a 4 to 8 digit staff PIN (twice). Bina Line then shows a **recovery code** (like `K7QM-2XTA-9HPD`) once: write it down and keep it away from the kiosk. That's the whole setup. Nobody else can run it again; the PIN and name can be changed later under **Settings** on the staff screen.
 3. **Connect the other screens.** Find the computer's address on the hospital Wi-Fi (`ipconfig` on Windows, `ipconfig getifaddr en0` on a Mac). Then open:
    - on the kiosk tablet or phone: `http://<address>:3000` (Patient)
    - on the staff computer or the doctor's desk: `http://<address>:3000/#staff`, and enter the PIN
    - on the waiting-hall TV (a smart TV browser or any old laptop with HDMI): `http://<address>:3000/#display`
 4. **Daily use.** The queue starts empty every morning: records are deleted automatically when the day changes. Staff press **Call next** per department and **Done** when the patient has been seen. **Lock** locks the staff screen and **End day: delete all** clears the queue early.
 5. **If the power goes.** The queue is saved on the computer's disk (the `queue` Docker volume), so restarting `docker compose up` brings back the day's tokens.
+
+**Forgot the PIN?** Press **Forgot PIN?** on the staff login, type the recovery code and choose a new PIN. Each code works once; a new one is shown straight after. **Lost the code too?** Start a new setup from the hospital computer itself (this forgets the PIN, the hospital name and the day's records):
+
+```bash
+docker compose exec web node server/index.mjs --new-setup
+```
+
+The PIN and the recovery code are never stored as text: each is hashed with scrypt and a random salt, so even someone with the database file can't read them back. Five wrong PINs or recovery codes lock staff login for a minute.
 
 If you'd rather fix the PIN in the server config (for example on a managed install), set `STAFF_PIN`; the setup screen is then skipped and the PIN can't be changed from the screen.
 

@@ -3,7 +3,9 @@
 //   GET  /api/events[?pin=]    the same, pushed live (Server-Sent Events)
 //   POST /api/patients         kiosk registers a patient; the server gives the token
 //   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings
-//   GET  /api/setup            {needed, hospital}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN
+//   GET  /api/setup            {needed, hospital}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN -> one-time recovery code
+//   POST /api/recover          forgot the PIN: {code, newPin} with the recovery code -> new PIN and a new recovery code
+// Lost both? On the hospital computer: node server/index.mjs --new-setup (wipes PIN, name and records; next visit shows setup)
 // Needs Node 22+ (built-in node:sqlite). Run: node server/index.mjs
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -56,6 +58,12 @@ const pinOk = (pin) => {
   return !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(pin, salt, 32));
 };
 const setupNeeded = () => !ENV_PIN && !getMeta('pin');
+// Recovery code for a forgotten PIN: shown once at setup, stored hashed like the PIN, replaced each time it's used
+const newRecovery = () => { const c = [...randomBytes(12)].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('').match(/.{4}/g).join('-'); setMeta('recovery', hashPin(c)); return c; };
+const recoveryOk = (code) => {
+  const [salt, h] = (getMeta('recovery') || '').split(':');
+  return typeof code === 'string' && !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(code.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,4}/g)?.join('-') || '', salt, 32));
+};
 const validPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
 // 5 wrong PINs lock staff login for a minute, so a 4-digit PIN can't be guessed by trying them all
 let fails = 0, lockedUntil = 0;
@@ -67,6 +75,8 @@ function checkPin(pin) {
   return false;
 }
 
+// Fresh setup from the hospital computer itself (needs the machine, not just the network): forgets the PIN, name and every record
+if (process.argv.includes('--new-setup')) { wipe(); db.exec("DELETE FROM meta"); console.log('Bina Line reset: open the staff screen to set it up again.'); process.exit(0); }
 if (!getMeta('day')) setMeta('day', today()); // a new install starts with an empty queue; staff can load sample data with "Reset sample data"
 
 const clients = new Set(); // { res, staff }
@@ -123,7 +133,16 @@ http.createServer(async (req, res) => {
       const { pin, hospital } = await body(req);
       if (!validPin(pin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
       setMeta('pin', hashPin(pin)); setMeta('hospital', STR(hospital, 80)?.trim() || '');
-      return json(res, 200, { ok: true });
+      return json(res, 200, { ok: true, recovery: newRecovery() });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/recover') {
+      if (ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' });
+      if (Date.now() < lockedUntil) return json(res, 429, { error: 'too many wrong tries; wait a minute' });
+      const { code, newPin } = await body(req);
+      if (!recoveryOk(code)) { if (++fails >= 5) { fails = 0; lockedUntil = Date.now() + 60_000; } return json(res, 401, { error: 'wrong recovery code' }); }
+      if (!validPin(newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
+      fails = 0; setMeta('pin', hashPin(newPin));
+      return json(res, 200, { ok: true, recovery: newRecovery() });
     }
     if (req.method === 'GET' && url.pathname === '/api/queue') {
       if (sent != null && !staff) return denied(res);

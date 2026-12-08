@@ -46,5 +46,7 @@ export const endDay = () => op('endDay');
 
 // First-run setup: a fresh install has no staff PIN until someone at the hospital sets one
 export const getSetup = () => fetch('/api/setup').then((r) => r.json());
-export async function setup(pin, hospital) { await post('/api/setup', { pin, hospital }); setPin(pin); }
+export async function setup(pin, hospital) { const r = await post('/api/setup', { pin, hospital }); setPin(pin); return r.recovery; }
+// Forgot the PIN: the recovery code from setup sets a new one; returns the next recovery code
+export async function recover(code, newPin) { const r = await post('/api/recover', { code, newPin }); setPin(newPin); return r.recovery; }
 export async function saveSettings({ hospital, newPin }) { await op('settings', { hospital, ...(newPin && { newPin }) }); if (newPin) setPin(newPin); }
