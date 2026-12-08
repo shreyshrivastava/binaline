@@ -2,7 +2,7 @@
 //   GET  /api/queue            hall view (token, dept, status only: no names)  · with X-Staff-Pin: full records
 //   GET  /api/events[?pin=]    the same, pushed live (Server-Sent Events)
 //   POST /api/patients         kiosk registers a patient; the server gives the token
-//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings
+//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings, newSetup
 //   GET  /api/setup            {needed, hospital}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN -> one-time recovery code
 //   POST /api/recover          forgot the PIN: {code, newPin} with the recovery code -> new PIN and a new recovery code
 // Lost both? On the hospital computer: node server/index.mjs --new-setup (wipes PIN, name and records; next visit shows setup)
@@ -12,6 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { networkInterfaces } from 'node:os';
 import { opdSlot } from '../src/engine.js';
 
 const PORT = +(process.env.API_PORT || 3031);
@@ -57,6 +58,9 @@ const pinOk = (pin) => {
   const [salt, h] = (getMeta('pin') || '').split(':');
   return !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(pin, salt, 32));
 };
+// This computer's addresses on the hospital network, so setup can show the links for the other screens
+// Inside Docker the server only sees the container's own 172.x address, so HOST_IP (set in docker-compose) wins when present
+const lanIps = () => (process.env.HOST_IP ? [process.env.HOST_IP] : Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal && !/^172\.(1[6-9]|2\d|3[01])\./.test(n.address)).map((n) => n.address));
 const setupNeeded = () => !ENV_PIN && !getMeta('pin');
 // Recovery code for a forgotten PIN: shown once at setup, stored hashed like the PIN, replaced each time it's used
 const newRecovery = () => { const c = [...randomBytes(12)].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('').match(/.{4}/g).join('-'); setMeta('recovery', hashPin(c)); return c; };
@@ -76,7 +80,8 @@ function checkPin(pin) {
 }
 
 // Fresh setup from the hospital computer itself (needs the machine, not just the network): forgets the PIN, name and every record
-if (process.argv.includes('--new-setup')) { wipe(); db.exec("DELETE FROM meta"); console.log('Bina Line reset: open the staff screen to set it up again.'); process.exit(0); }
+const newSetup = () => { wipe(); db.exec('DELETE FROM meta'); setMeta('day', today()); };
+if (process.argv.includes('--new-setup')) { newSetup(); console.log('Bina Line reset: open the staff screen to set it up again.'); process.exit(0); }
 if (!getMeta('day')) setMeta('day', today()); // a new install starts with an empty queue; staff can load sample data with "Reset sample data"
 
 const clients = new Set(); // { res, staff }
@@ -127,19 +132,20 @@ http.createServer(async (req, res) => {
   const chk = checkPin(sent), staff = chk === true;
   const denied = (res) => json(res, chk === 'locked' ? 429 : 401, { error: chk === 'locked' ? 'too many wrong PINs; wait a minute' : setupNeeded() ? 'set up first' : 'wrong PIN' });
   try {
-    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '' });
+    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '', address: getMeta('address') || '', ...(staff && { ips: lanIps() }) });
     if (req.method === 'POST' && url.pathname === '/api/setup') {
       if (!setupNeeded()) return json(res, 403, { error: 'already set up; change settings from the staff screen' });
-      const { pin, hospital } = await body(req);
+      const { pin, hospital, address } = await body(req);
       if (!validPin(pin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
-      setMeta('pin', hashPin(pin)); setMeta('hospital', STR(hospital, 80)?.trim() || '');
-      return json(res, 200, { ok: true, recovery: newRecovery() });
+      setMeta('pin', hashPin(pin)); setMeta('hospital', STR(hospital, 80)?.trim() || ''); setMeta('address', STR(address, 200)?.trim() || '');
+      return json(res, 200, { ok: true, recovery: newRecovery(), ips: lanIps() });
     }
     if (req.method === 'POST' && url.pathname === '/api/recover') {
       if (ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' });
       if (Date.now() < lockedUntil) return json(res, 429, { error: 'too many wrong tries; wait a minute' });
-      const { code, newPin } = await body(req);
+      const { code, newPin, fresh } = await body(req);
       if (!recoveryOk(code)) { if (++fails >= 5) { fails = 0; lockedUntil = Date.now() + 60_000; } return json(res, 401, { error: 'wrong recovery code' }); }
+      if (fresh === true) { fails = 0; newSetup(); broadcast(); return json(res, 200, { ok: true, fresh: true }); } // recovery code can also start over
       if (!validPin(newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
       fails = 0; setMeta('pin', hashPin(newPin));
       return json(res, 200, { ok: true, recovery: newRecovery() });
@@ -170,11 +176,13 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/op') {
       if (!staff) return denied(res);
       const { op, ...args } = await body(req);
+      if (op === 'newSetup') { if (ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' }); newSetup(); broadcast(); return json(res, 200, { ok: true }); } // forget PIN, name and records
       if (op === 'settings') { // hospital name and/or a new PIN
         if (args.newPin != null && !validPin(args.newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
         if (args.newPin != null && ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' });
         if (args.newPin != null) setMeta('pin', hashPin(args.newPin));
         if (typeof args.hospital === 'string') setMeta('hospital', args.hospital.slice(0, 80).trim());
+        if (typeof args.address === 'string') setMeta('address', args.address.slice(0, 200).trim());
         return json(res, 200, { ok: true });
       }
       if (!OPS[op]) return json(res, 400, { error: 'unknown op' });

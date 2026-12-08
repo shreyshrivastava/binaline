@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary } from './engine.js';
-import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, saveSettings } from './store.js';
+import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
 import { sttEnabled, recordAnswer, transcribe } from './stt.js';
@@ -670,31 +670,36 @@ function useHospital() {
 
 // First run on a new install: name the hospital and choose the staff PIN
 function Setup({ onDone }) { // eslint-disable-line react/prop-types
-  const [f, setF] = useState({ hospital: '', pin: '', pin2: '' });
+  const [f, setF] = useState({ hospital: '', address: '', pin: '', pin2: '' });
   const [err, setErr] = useState('');
-  const [code, setCode] = useState('');
+  const [done, setDone] = useState(null); // {recovery, ips}
+  const [step, setStep] = useState('code');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setErr('');
     if (!/^\d{4,8}$/.test(f.pin)) return setErr('PIN must be 4 to 8 digits');
     if (f.pin !== f.pin2) return setErr('The two PINs do not match');
-    try { setCode(await setup(f.pin, f.hospital)); } catch (x) { setErr(x.message); }
+    if (!f.hospital.trim()) return setErr('Please type the hospital or clinic name');
+    try { setDone(await setup(f.pin, f.hospital, f.address)); } catch (x) { setErr(x.message); }
   };
-  if (code) return <RecoveryCode code={code} onDone={onDone} />;
+  if (done && step === 'code') return <RecoveryCode code={done.recovery} onDone={() => setStep('links')} />;
+  if (done) return <ScreenLinks ips={done.ips} hospital={f.hospital} onDone={onDone} />;
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
   return (
     <form onSubmit={submit} className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
       <h2 className="text-3xl font-extrabold text-stone-900">Set up Bina Line</h2>
-      <p className="text-stone-500 mt-2 mb-6">First time on this computer. Name your hospital and choose the PIN your staff will use to open the queue. Patients never see this screen.</p>
+      <p className="text-stone-500 mt-2 mb-6">First time on this computer. Tell us your hospital's name and address, and choose the PIN your staff will use to open the queue. Patients never see this screen.</p>
       <label className="block text-sm font-semibold mb-1" htmlFor="hosp">Hospital or clinic name</label>
       <input id="hosp" autoFocus value={f.hospital} onChange={set('hospital')} maxLength={80} placeholder="District Hospital, Sitapur" className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="addr">Address</label>
+      <textarea id="addr" value={f.address} onChange={set('address')} maxLength={200} rows={2} placeholder="Station Road, Sitapur, Uttar Pradesh 261001" className={field.replace('rounded-full', 'rounded-3xl') + ' py-3'} />
       <label className="block text-sm font-semibold mb-1" htmlFor="pin1">Staff PIN (4 to 8 digits)</label>
       <input id="pin1" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
       <label className="block text-sm font-semibold mb-1" htmlFor="pin2">Type the PIN again</label>
       <input id="pin2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
       {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
       <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Finish setup</button>
-      <p className="text-xs text-stone-500 mt-3">Then open this address on the kiosk (Patient), the staff computer (Staff) and the hall TV (Display). Patient records are deleted automatically at the end of each day.</p>
+      <p className="text-xs text-stone-500 mt-3">Next you get a recovery code, then the links to open on the kiosk, the staff desk and the hall TV. Patient records are deleted automatically at the end of each day.</p>
     </form>
   );
 }
@@ -738,6 +743,7 @@ function ForgotPin({ onDone, onBack }) { // eslint-disable-line react/prop-types
       {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
       <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Set new PIN</button>
       <button type="button" onClick={onBack} className="mt-3 w-full min-h-[48px] rounded-full border border-stone-300 cursor-pointer">Back to login</button>
+      {f.code.replace(/[^A-Za-z0-9]/g, '').length >= 12 && <StartOver code={f.code} />}
       <details className="mt-5 text-sm text-stone-600">
         <summary className="cursor-pointer font-semibold">Lost the recovery code too?</summary>
         <p className="mt-2">Start a new setup from the hospital computer that runs Bina Line. This forgets the PIN, the hospital name and today's patient records. In a terminal on that computer, run:</p>
@@ -748,15 +754,70 @@ function ForgotPin({ onDone, onBack }) { // eslint-disable-line react/prop-types
   );
 }
 
+// The three screens and where to open them: this computer's address on the hospital network, with copy buttons
+function ScreenLinks({ ips = [], hospital, onDone, compact }) { // eslint-disable-line react/prop-types
+  const port = location.port ? `:${location.port}` : '';
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const host = !local ? location.origin : ips[0] ? `http://${ips[0]}${port}` : null; // opened from another device: that address already works
+  if (!host) ips = []; // no address known (Docker without HOST_IP): explain how to find it
+  const [copied, setCopied] = useState('');
+  const copy = (u) => { navigator.clipboard?.writeText(u).then(() => { setCopied(u); setTimeout(() => setCopied(''), 1500); }); };
+  const base = host || `http://<this computer's address>${port}`;
+  const rows = [['Kiosk', 'The tablet or laptop patients talk to', `${base}/`], ['Staff screen', 'The registration desk or doctor\'s computer (needs the PIN)', `${base}/#staff`], ['Hall TV', 'A smart TV browser or any laptop on HDMI. Tap it once to turn on sound', `${base}/#display`]];
+  const list = (
+    <ul className="space-y-3">
+      {rows.map(([name, where, url]) => (
+        <li key={name} className="rounded-2xl border border-stone-200 bg-white p-4">
+          <p className="font-bold text-stone-900">{name}</p><p className="text-sm text-stone-500">{where}</p>
+          <div className="flex items-center gap-2 mt-2">
+            <a href={url} target="_blank" rel="noreferrer" className="font-mono text-sm text-[#075E54] break-all underline-offset-4 hover:underline flex-1">{url}</a>
+            <button type="button" onClick={() => copy(url)} className="shrink-0 min-h-[40px] px-4 rounded-full border border-stone-300 text-sm cursor-pointer">{copied === url ? 'Copied' : 'Copy'}</button>
+          </div>
+        </li>))}
+    </ul>);
+  const note = <p className="text-xs text-stone-500 mt-3">{!host && 'Find this computer\'s address on the Wi-Fi (ipconfig on Windows, ipconfig getifaddr en0 on a Mac) and put it in place of <this computer\'s address>. '}Every screen must be on the same Wi-Fi as this computer.{ips.length > 1 && ` This computer has more than one address (${ips.join(', ')}); if a link doesn't open, try another.`} Chrome only allows the microphone on this computer or over HTTPS, so on a separate kiosk tablet see the README.</p>;
+  if (compact) return <div className="mt-5 pt-4 border-t border-stone-200"><h4 className="font-bold mb-2">Open these on your other screens</h4>{list}{note}</div>;
+  return (
+    <div className="max-w-lg mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
+      <h2 className="text-2xl font-extrabold text-stone-900">{hospital ? `${hospital} is ready` : 'Bina Line is ready'}</h2>
+      <p className="text-stone-500 mt-2 mb-5">Open each link on its screen. You can find these again under Settings on the staff screen.</p>
+      {list}{note}
+      <button onClick={onDone} className="mt-6 w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Open the staff screen</button>
+    </div>
+  );
+}
+
+// Start a completely new setup from the screen. Needs the PIN (Settings) or the recovery code (Forgot PIN); asks first.
+function StartOver({ code }) { // eslint-disable-line react/prop-types
+  const [sure, setSure] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => { setErr(''); try { await newSetup(code); location.hash = '#staff'; location.reload(); } catch (x) { setErr(x.message); } };
+  return (
+    <div className="mt-5 pt-4 border-t border-stone-200">
+      {!sure ? <button type="button" onClick={() => setSure(true)} className="w-full min-h-[48px] rounded-full border border-red-300 text-red-700 font-semibold cursor-pointer hover:bg-red-50">Start a completely new setup</button> : (
+        <div role="alertdialog" aria-label="Confirm new setup" className="rounded-2xl bg-red-50 border border-red-200 p-4">
+          <p className="text-sm text-red-800 font-semibold">This forgets the staff PIN, the hospital name and today's patient records. It can't be undone.</p>
+          <div className="flex gap-2 mt-3">
+            <button type="button" onClick={go} className="min-h-[44px] px-5 rounded-full bg-red-700 text-white font-bold cursor-pointer">Yes, start over</button>
+            <button type="button" onClick={() => setSure(false)} className="min-h-[44px] px-5 rounded-full border border-stone-300 cursor-pointer">Cancel</button>
+          </div>
+        </div>)}
+      {err && <p role="alert" className="text-red-700 text-sm mt-2">{err}</p>}
+    </div>
+  );
+}
+
 function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-types
-  const [f, setF] = useState({ hospital, pin: '', pin2: '' });
+  const [f, setF] = useState({ hospital, address: '', pin: '', pin2: '' });
+  const [ips, setIps] = useState([]);
+  useEffect(() => { getSetup().then((h) => { setIps(h.ips || []); setF((x) => ({ ...x, address: h.address || '' })); }).catch(() => {}); }, []);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setMsg('');
     if (f.pin && !/^\d{4,8}$/.test(f.pin)) return setMsg('PIN must be 4 to 8 digits');
     if (f.pin !== f.pin2) return setMsg('The two PINs do not match');
-    try { await saveSettings({ hospital: f.hospital, newPin: f.pin }); onClose(); } catch (x) { setMsg(x.message); }
+    try { await saveSettings({ hospital: f.hospital, address: f.address, newPin: f.pin }); onClose(); } catch (x) { setMsg(x.message); }
   };
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
   return (
@@ -764,6 +825,8 @@ function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-typ
       <h3 className="font-bold text-lg mb-2">Settings</h3>
       <label className="block text-sm font-semibold mb-1" htmlFor="s-hosp">Hospital or clinic name</label>
       <input id="s-hosp" value={f.hospital} onChange={set('hospital')} maxLength={80} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="s-addr">Address</label>
+      <textarea id="s-addr" value={f.address} onChange={set('address')} maxLength={200} rows={2} className={field.replace('rounded-full', 'rounded-3xl') + ' py-3'} />
       <label className="block text-sm font-semibold mb-1" htmlFor="s-pin">New staff PIN (leave empty to keep)</label>
       <input id="s-pin" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
       <label className="block text-sm font-semibold mb-1" htmlFor="s-pin2">Type the new PIN again</label>
@@ -773,6 +836,8 @@ function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-typ
         <button className="min-h-[48px] px-6 rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Save</button>
         <button type="button" onClick={onClose} className="min-h-[48px] px-6 rounded-full border border-stone-300 cursor-pointer">Cancel</button>
       </div>
+      <ScreenLinks ips={ips} compact />
+      <StartOver />
     </form>
   );
 }

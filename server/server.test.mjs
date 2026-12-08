@@ -50,13 +50,14 @@ try {
   assert.equal((await (await get('/api/setup')).json()).needed, true, 'fresh install asks for setup');
   assert.equal((await post('/api/op', { op: 'endDay' }, '1234')).status, 401, 'no default PIN before setup');
   assert.equal((await post('/api/setup', { pin: '12', hospital: 'X' })).status, 400, 'short PIN refused');
-  const setupRes = await post('/api/setup', { pin: '4821', hospital: 'PHC Sitapur' });
+  const setupRes = await post('/api/setup', { pin: '4821', hospital: 'PHC Sitapur', address: 'Station Road, Sitapur' });
   assert.equal(setupRes.status, 200);
-  let code = (await setupRes.json()).recovery;
+  const setupBody = await setupRes.json(); let code = setupBody.recovery;
+  assert.ok(Array.isArray(setupBody.ips), 'setup returns this computer\'s network addresses for the screen links');
   assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, 'setup returns a one-time recovery code');
   assert.ok(!JSON.stringify(new DatabaseSync(join(dir, 'fresh.db')).prepare('SELECT v FROM meta').all()).includes(code) , 'recovery code stored hashed, never as text');
   assert.equal((await post('/api/setup', { pin: '0000' })).status, 403, 'setup cannot be run twice');
-  assert.deepEqual(await (await get('/api/setup')).json(), { needed: false, hospital: 'PHC Sitapur' });
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: false, hospital: 'PHC Sitapur', address: 'Station Road, Sitapur' });
   assert.equal((await get('/api/queue', '4821')).status, 200, 'chosen PIN works');
   assert.equal((await post('/api/op', { op: 'settings', newPin: '5555' }, '4821')).status, 200, 'PIN changed');
   assert.equal((await get('/api/queue', '4821')).status, 401, 'old PIN stops working');
@@ -70,11 +71,20 @@ try {
   assert.ok(code2 && code2 !== code, 'a new recovery code replaces the used one');
   assert.equal((await get('/api/queue', '2468')).status, 200, 'new PIN works after recovery');
   assert.equal((await post('/api/recover', { code, newPin: '3333' })).status, 401, 'a used recovery code stops working');
+  // a new setup from the screen: with the PIN (Settings) or the recovery code (Forgot PIN)
+  assert.equal((await post('/api/op', { op: 'newSetup' }, '0000')).status, 401, 'new setup needs the PIN');
+  assert.equal((await post('/api/op', { op: 'newSetup' }, '2468')).status, 200);
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '' }, 'new setup from Settings brings back setup');
+  let r2 = await (await post('/api/setup', { pin: '2468', hospital: 'PHC Sitapur' })).json();
+  assert.equal((await post('/api/recover', { code: 'AAAA-BBBB-CCCC', fresh: true })).status, 401, 'fresh start needs the right code');
+  assert.equal((await post('/api/recover', { code: r2.recovery, fresh: true })).status, 200);
+  assert.equal((await (await get('/api/setup')).json()).needed, true, 'recovery code can start a new setup');
+  await post('/api/setup', { pin: '2468', hospital: 'PHC Sitapur' });
   // lost both: a new setup from the hospital computer wipes PIN, name and records
   srv.kill(); await new Promise((r) => srv.on('exit', r));
   await new Promise((ok) => spawn(process.execPath, ['server/index.mjs', '--new-setup'], { env: { ...process.env, STAFF_PIN: '', DB_PATH: join(dir, 'fresh.db') } }).on('exit', ok));
   srv = await start({}, join(dir, 'fresh.db'));
-  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '' }, '--new-setup brings back the setup screen');
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '' }, '--new-setup brings back the setup screen');
   assert.equal((await get('/api/queue', '2468')).status, 401, 'old PIN gone after a new setup');
   await post('/api/setup', { pin: '5555', hospital: 'PHC Sitapur' });
   for (let i = 0; i < 5; i++) await get('/api/queue', '0000');
