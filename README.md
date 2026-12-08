@@ -6,6 +6,50 @@ Seva is Bina Line's voice receptionist, the front desk for walk-in patients at I
 
 Demo video (3 minutes): [youtu.be/jdy2ykBI3KU](https://youtu.be/jdy2ykBI3KU) · 25-second showcase: [docs/Bina_Line_Showcase.mp4](docs/Bina_Line_Showcase.mp4) · Pitch deck: [docs/Bina_Line_Pitch_Deck.pdf](docs/Bina_Line_Pitch_Deck.pdf) · Run it with `docker compose up`, no API keys
 
+## See every screen
+
+Screenshots of the real app (sample names, no real patients). Captured on 8 Dec 2026.
+
+### The patient kiosk
+
+| Start | Seva greets the patient | A booking in Hindi | The token |
+|---|---|---|---|
+| <img src="docs/screens/04-kiosk-welcome.png" alt="Kiosk start screen with a big mic button" width="200"> | <img src="docs/screens/05-kiosk-greeting.png" alt="Seva greets the patient and listens" width="200"> | <img src="docs/screens/06-kiosk-hindi.png" alt="A Hindi conversation: complaint, name, age, how long, read-back" width="200"> | <img src="docs/screens/07-kiosk-token.png" alt="Token 42 for Orthopaedics with the time to come" width="200"> |
+
+The patient says *"main gir gaya tha, ghutne mein bahut dard hai"* (I fell, my knee hurts a lot). Seva asks only for what's missing (name, age, since when), reads it back with *"क्या यह जानकारी सही है?"*, and gives token 42 for हड्डी रोग (Orthopaedics) with a time to come. On the Hindi tab she uses Hindi words throughout. The language can be switched to English or Hinglish at the top.
+
+### Emergencies
+
+| Hindi | English |
+|---|---|
+| <img src="docs/screens/08-emergency-hindi.png" alt="Red emergency screen in Hindi" width="300"> | <img src="docs/screens/09-emergency-english.png" alt="Red emergency screen in English" width="300"> |
+
+Seva checks for emergency signs before anything else. Chest pain with sweating, can't breathe, fainted, stroke signs, vomiting blood and pregnancy with bleeding all turn the screen red, send the patient to the emergency ward, and put them at the top of the staff queue in red.
+
+### The staff screen
+
+<img src="docs/screens/10-staff-dashboard.png" alt="Staff dashboard: emergencies on top, then each department with Call next" width="820">
+
+Emergencies sit at the top, then each department with **Call next**, **Done**, a name fix and a department change. Clicking a patient opens the doctor summary, one line in the patient's own words:
+
+<img src="docs/screens/11-staff-summary.png" alt="Doctor summary for token 42" width="820">
+
+### The waiting-hall TV
+
+<img src="docs/screens/15-hall-tv.png" alt="Hall TV showing the token being called in each department" width="820">
+
+The token each department is calling and the next in line, in large type with a chime and a Hindi/English announcement. Numbers only, never names.
+
+### Setting up a new hospital
+
+| 1. Name, address, PIN | 2. Recovery code | 3. Links for every screen |
+|---|---|---|
+| <img src="docs/screens/01-setup.png" alt="Setup form: hospital name, address and staff PIN" width="270"> | <img src="docs/screens/02-recovery-code.png" alt="One-time recovery code" width="270"> | <img src="docs/screens/03-screen-links.png" alt="Links for the kiosk, staff screen and hall TV" width="270"> |
+
+| Staff login | Forgot PIN / start over | Settings |
+|---|---|---|
+| <img src="docs/screens/13-staff-login.png" alt="Staff login with Forgot PIN" width="270"> | <img src="docs/screens/14-forgot-pin.png" alt="Forgot PIN: recovery code, new PIN, or start a new setup" width="270"> | <img src="docs/screens/12-staff-settings.png" alt="Settings: name, address, PIN, screen links and start over" width="270"> |
+
 ## Who it's for
 
 The main users are the patients today's options leave behind: older people, people who struggle to read and write, people without a smartphone or an ABHA ID, and anyone who would rather talk than fill in a form. They speak in the language they use at home.
@@ -13,40 +57,6 @@ The main users are the patients today's options leave behind: older people, peop
 Front-desk and triage staff get a live queue with a one-line summary for each doctor, and they only step in when Seva hands someone over.
 
 We're starting with government OPDs, where the lines are longest. The same setup fits private hospitals, clinics and diagnostic centres, and it runs on the hospital's own computer with no per-patient fees.
-
-## See every screen
-
-In these clips the patient's answers are typed so the screen could be recorded; at the kiosk the patient says them out loud. Each clip is one unedited run of the real app, sped up. The names are made up.
-
-### 1. Booking a token in Hindi
-
-![A patient books a token in Hindi](docs/gifs/1-hindi-token.gif)
-
-The patient says *"मुझे तीन दिन से बुखार है"* (I've had a fever for three days). Seva asks for the name and age, repeats the name so it can be corrected, and reads everything back. When the patient says *"हाँ"* (yes), she gives token 42 for General Medicine with a time to come back. The steps at the top tick off as each answer comes in.
-
-### 2. An emergency in English
-
-![Chest pain brings up the red emergency screen](docs/gifs/2-english-emergency.gif)
-
-Seva checks for emergency signs before asking anything else. *"I have chest pain and I cannot breathe"* skips the questions and turns the screen red, telling the patient to go to the emergency ward and that staff have been told. The patient also shows up at the top of the staff queue as an emergency.
-
-### 3. Asking for a person in Hinglish
-
-![A patient asks for a person and is handed to staff](docs/gifs/3-hinglish-handover.gif)
-
-The patient says *"Mujhe kisi insaan se baat karni hai"* (I want to talk to a person), and Seva hands over straight away. The patient joins the staff's "Needs help" list in arrival order, so asking for a human never costs them their turn. Seva does the same when she's unsure, when the complaint keeps changing, or when someone asks a hospital question that isn't in her knowledge base.
-
-### 4. The staff dashboard in English
-
-![Staff dashboard with doctor summary and outbreak warning](docs/gifs/4-staff-dashboard.gif)
-
-Emergencies sit at the top in red, handovers under "Needs help", and everyone else is grouped by department. Staff press Call next to call the next token, click a patient to open the doctor summary, and can fix a name or move someone to another department. If one complaint reaches double its usual daily count, an outbreak warning appears; in the clip it was set off with a button that adds test patients (now `__binaSurge()` in the browser console).
-
-### 5. The waiting-hall TV
-
-![Hall display showing the token being called per department](docs/gifs/5-hall-display.gif)
-
-The TV in the waiting hall shows the token each department is calling and the next ones in line. It shows numbers, never names.
 
 ## Install and run with Docker
 
