@@ -193,6 +193,12 @@ export function extract(text, asking = null) {
 
   // child cues: "mere bete/beti/bachche ko", "my son/daughter", "5 saal ka"
   out.child = /bet[ae]|beti|bachch|bachi|baby|my (son|daughter|child|kid)|mere ladke/.test(c) || (out.age != null && out.age < 14);
+  // Gender: said outright ("mahila hoon", "ladka hai"), or a complaint only women have. "lady doctor chahiye" is about the doctor.
+  const g = c.replace(/\b(lady|ladies|mahila|female|male|purush|gents) (doctor|dr|daktar)\b/g, '');
+  out.gender = /\b(anya|other|transgender|kinnar)\b/.test(g) ? 'O'
+    : /\b(mahila|aurat|stree|istri|female|woman|lady|ladies|ladki|girl|beti|bachchi|bitiya|daughter)\b/.test(g) || out.symptoms.some((k) => k === 'pregnancy' || k === 'period') ? 'F'
+    : /\b(purush|aadmi|mard|male|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
+    : asking === 'gender' && /^(f|female)$/.test(g) ? 'F' : null;
 
   if (out.name && /^(h+m+|u+m+|a+h*|o+h*|e+h*|ha+n*|hu+|uh+|er+|mm+|ji|haa?n ji|kya|ok|okay|hello|hi)$/i.test(out.name.trim())) out.name = null; // fillers and noise are not names
   out.confidence = out.symptoms.length ? 0.9 : /dard|pain|takleef|problem|paining/.test(c) ? 0.4 : out.emergency ? 0.95 : 0.2;
@@ -211,7 +217,11 @@ export const SAY = {
     noise: 'Maaf kijiye, theek se sunai nahin diya. Thoda paas aakar phir boliye.', deaf: 'Mujhe abhi bhi kuch sunai nahin de raha. Jab aap taiyaar hon, tab hara gol nishaan dabaiye.',
     name: 'Aapka naam kya hai?', childName: 'Bachche ka naam kya hai?',
     age: 'Aapki umar kitni hai?', childAge: 'Bachche ki umar kitni hai?',
+    gender: 'Aap purush hain ya mahila?', childGender: 'Bachcha ladka hai ya ladki?',
     duration: 'Yeh kab se hai?',
+    docHere: (n, d) => `Doctor ${n} aaj ${DEPT_HI[d] || d} mein hain. Aapki parchi unke liye banegi.`, docAway: (n) => `Doctor ${n} aaj nahin hain, isliye aapko kisi aur doctor ko dikhaya jaayega.`,
+    docUnknown: 'Is naam ke doctor ki jaankari mere paas nahin hai. Aapko aapki takleef ke hisaab se doctor ke paas bheja jaayega.',
+    closed: (w, d) => d === 'Needs help' ? `${DEPT_HI[w] || w} aaj band hai. Karmchaari aapki madad karenge.` : `${DEPT_HI[w] || w} aaj band hai, isliye aapko ${DEPT_HI[d] || d} mein bheja jaayega.`,
     where: 'Dard kahan hai? Pet mein, sar mein, ya kahin aur?',
     what: 'Thoda aur bataiye. Bukhaar, dard, khaansi, ya kuch aur?',
     advice: 'Yeh doctor batayenge. Main aapko sahi vibhag tak bhejti hoon.',
@@ -227,7 +237,8 @@ export const SAY = {
     risk: 'Yeh zaroori lag raha hai. Karmchaari ko abhi bula rahi hoon. Poochtaachh khidki par jaaiye, ya yahin rukiye.',
     help: 'Maaf kijiye, samajh nahin paayi. Karmchaari ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka jawaab mere paas nahin hai. Karmchaari ko bula rahi hoon, woh bata denge.',
-    readback: (f) => `${f.name} ji, ${f.age} saal, ${f.symptomsHi} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
+    readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} saal, ${f.symptomsHi} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
+    bye: 'Dhanyavaad, aapka din shubh ho.',
     token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein. Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna number dekhte rahiye.`,
   },
   en: {
@@ -235,7 +246,11 @@ export const SAY = {
     noise: "Sorry, I couldn't hear that. Come a little closer and say it again?", deaf: "I still can't hear you. Tap the mic when you're ready.",
     name: "What's your name?", childName: "What's the child's name?",
     age: 'And your age?', childAge: "And the child's age?",
+    gender: 'Are you male or female?', childGender: 'Is the child a boy or a girl?',
     duration: 'Since when?',
+    docHere: (n, d) => `Doctor ${n} is in today, in ${d}. I'll book you with them.`, docAway: (n) => `Doctor ${n} is not in today, so another doctor will see you.`,
+    docUnknown: "I don't have a doctor by that name, so I'll send you to the right department for your problem.",
+    closed: (w, d) => d === 'Needs help' ? `${w} is closed today. A staff member will help you.` : `${w} is closed today, so you'll go to ${d}.`,
     where: 'Where does it hurt? Stomach, head, or somewhere else?',
     what: 'Tell me a bit more. Fever, pain, cough, or something else?',
     advice: "Your doctor can tell you that. I'll get you to the right department.",
@@ -251,7 +266,8 @@ export const SAY = {
     risk: "That sounds important. I'm calling staff now. Go to the counter, or wait here.",
     help: "Sorry, I didn't get that. I'm calling a staff member to help you.",
     handoff: "I don't know that for sure. I'm calling a staff member who can tell you.",
-    readback: (f) => `${f.name}, ${f.age}, ${f.symptomsEn} for ${f.duration}. Is that right?`,
+    readback: (f) => `${f.name}, ${f.genderEn ? f.genderEn + ', ' : ''}${f.age}, ${f.symptomsEn} for ${f.duration}. Is that right?`,
+    bye: 'Thank you, take care.',
     token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Watch for your number on the screen.`,
   },
   hinglish: {
@@ -259,7 +275,11 @@ export const SAY = {
     noise: 'Sorry, clear nahi suna. Thoda paas aakar phir boliye.', deaf: 'Mujhe abhi bhi kuch sunai nahi de raha. Jab aap ready hon, tab mic tap kijiye.',
     name: 'Aapka naam kya hai?', childName: 'Bachche ka naam kya hai?',
     age: 'Aapki age kya hai?', childAge: 'Bachche ki age kya hai?',
+    gender: 'Aap purush hain ya mahila?', childGender: 'Bachcha ladka hai ya ladki?',
     duration: 'Yeh kab se hai?',
+    docHere: (n, d) => `Doctor ${n} aaj ${d} mein hain. Aapki parchi unke liye banegi.`, docAway: (n) => `Doctor ${n} aaj available nahin hain, isliye aapko kisi aur doctor ko dikhaya jaayega.`,
+    docUnknown: 'Is naam ke doctor ki details mere paas nahin hain. Aapko aapki problem ke hisaab se doctor ke paas bheja jaayega.',
+    closed: (w, d) => d === 'Needs help' ? `${w} aaj band hai. Staff aapki help karenge.` : `${w} aaj band hai, isliye aapko ${d} mein bheja jaayega.`,
     where: 'Pain kahan hai? Stomach, head, ya kahin aur?',
     what: 'Thoda aur bataiye. Fever, pain, cough, ya kuch aur?',
     advice: 'Yeh doctor batayenge. Main aapko sahi department tak bhejti hoon.',
@@ -275,7 +295,8 @@ export const SAY = {
     risk: 'Yeh important lag raha hai. Staff ko abhi bula rahi hoon. Counter par jaaiye, ya yahin rukiye.',
     help: 'Sorry, samajh nahi paayi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka answer mere paas nahi hai. Staff ko bula rahi hoon, woh bata denge.',
-    readback: (f) => `${f.name} ji, ${f.age} years, ${f.symptomsMix} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
+    readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} years, ${f.symptomsMix} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
+    bye: 'Dhanyavaad, aapka din shubh ho.',
     token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein. Around ${t.timeHi} aaiye. Screen par apna number check karte rahiye.`,
   },
 };
@@ -284,7 +305,27 @@ const label = (keys, i) => keys.map((k) => SYMPTOMS.find((s) => s[0] === k)[i]).
 
 // lang picked from the tab is locked; without it the reply language follows how the patient speaks
 export function newSession(lang) {
-  return { stage: 'intake', lang: lang || 'hi', lock: !!lang, f: { name: null, age: null, symptoms: [], duration: null, child: false }, fails: 0, history: [] };
+  return { stage: 'intake', lang: lang || 'hi', lock: !!lang, f: { name: null, age: null, gender: null, symptoms: [], duration: null, child: false }, fails: 0, history: [] };
+}
+
+// The hospital's own departments and doctors, set from Settings: [{ name, open, doctors: [{ name, open }] }]. null = every department open.
+let HOSP = null;
+export const setHospital = (d) => { HOSP = Array.isArray(d) && d.length ? d : null; };
+export const deptOpen = (d) => !HOSP || HOSP.some((x) => x.name === d && x.open !== false);
+export const deptNames = () => [...new Set([...DEPTS, ...(HOSP || []).map((d) => d.name)])];
+const DOC = '(?:doctor|dr|daktar|dactar|doktar|doctar)';
+const NOT_DOC_NAME = /^(se|ko|ne|ki|ka|ke|sahab|saab|sahib|ji|hai|kab|kahan|chahiye|milna|dikhana|aur|the|is|ko|please)$/;
+// "Doctor Sharma se milna hai" / "Sharma doctor": a doctor on the hospital's list, or the name of one who isn't
+// shortcut: two doctors with the same surname go to the first one listed; staff can move the patient
+export function findDoctor(c) {
+  if (!HOSP) return null;
+  for (const d of HOSP) for (const doc of d.doctors || []) {
+    const words = clean(doc.name).replace(new RegExp(`^${DOC}\\b`), '').split(' ').filter((w) => w.length >= 3 && !NOT_DOC_NAME.test(w));
+    if (words.length && new RegExp(`\\b${DOC} (sahab |saab )?(${words.join('|')})\\b|\\b(${words.join('|')}) (ji )?(doctor|daktar|sahab|saab)\\b`).test(c))
+      return { name: doc.name.replace(/^(dr\.?|doctor)\s*/i, ''), dept: d.name, open: doc.open !== false && d.open !== false };
+  }
+  const m = c.match(new RegExp(`\\b${DOC} (?:sahab |saab )?([a-z]{3,})\\b`));
+  return m && !NOT_DOC_NAME.test(m[1]) && !SYMPTOMS.some(([, re]) => re.test(m[1])) ? { name: m[1][0].toUpperCase() + m[1].slice(1), unknown: true } : null;
 }
 
 // What Seva was asking before the small talk, so the conversation picks up where it left off
@@ -301,14 +342,22 @@ function nextMissing(f) {
   if (!f.symptoms.length) return 'what';
   if (!f.name) return 'name';
   if (f.age == null) return 'age';
+  if (!f.gender) return 'gender';
   if (!f.duration) return 'duration';
   return 'confirm';
 }
 
-export function department(f) {
+// Where the patient would go if every department were open: the doctor they asked for, else by age and complaint
+export function wantedDept(f) {
+  if (f.doctor?.open) return f.doctor.dept;
   if ((f.age != null && f.age < 14)) return 'Paediatrics';
   const s = SYMPTOMS.find((x) => x[0] === f.symptoms[0]);
   return s ? s[2] : 'General Medicine';
+}
+// A department closed today sends the patient to General Medicine, or to staff if that is closed too
+export function department(f) {
+  const d = wantedDept(f);
+  return deptOpen(d) ? d : deptOpen('General Medicine') ? 'General Medicine' : 'Needs help';
 }
 
 // Staff read English: "teen din" -> "3 days", "kal raat" -> "since last night"
@@ -337,13 +386,14 @@ export function staffLine(f, said = '') {
 }
 
 export function summary(f) {
-  return { ...f, symptomsHi: label(f.symptoms, 3), symptomsEn: label(f.symptoms, 4), symptomsMix: label(f.symptoms, 4).replace(/ and /g, ' aur '), dept: department(f) };
+  const g = { F: f.child ? ['ladki', 'girl'] : ['mahila', 'female'], M: f.child ? ['ladka', 'boy'] : ['purush', 'male'], O: ['anya', 'other'] }[f.gender] || ['', ''];
+  return { ...f, genderHi: g[0], genderEn: g[1], symptomsHi: label(f.symptoms, 3), symptomsEn: label(f.symptoms, 4), symptomsMix: label(f.symptoms, 4).replace(/ and /g, ' aur '), dept: department(f) };
 }
 
 function ask(s, key) {
   const L = SAY[s.lang];
-  const prompt = { what: L.what, name: s.f.child ? L.childName : L.name, age: s.f.child ? L.childAge : L.age, duration: L.duration }[key];
-  if (key === 'confirm') return { ...s, stage: 'confirm', say: L.readback(summary(s.f)) };
+  const prompt = { what: L.what, name: s.f.child ? L.childName : L.name, age: s.f.child ? L.childAge : L.age, gender: s.f.child ? L.childGender : L.gender, duration: L.duration }[key];
+  if (key === 'confirm') { const w = wantedDept(s.f), d = department(s.f); return { ...s, stage: 'confirm', say: `${w !== d && !s.f.doctor?.open ? L.closed(w, d) + ' ' : ''}${L.readback(summary(s.f))}` }; }
   return { ...s, stage: key === 'what' ? 'intake' : `ask_${key}`, say: prompt };
 }
 
@@ -363,9 +413,10 @@ function fail(s, msg) {
 
 // Fill only empty fields (never overwrite what the patient already said); returns true if anything new arrived
 function absorb(s, x) {
-  const got = (x.name && !s.f.name) || (x.age != null && s.f.age == null) || (x.duration && !s.f.duration) || (x.symptoms.length && !s.f.symptoms.length);
+  const got = (x.name && !s.f.name) || (x.age != null && s.f.age == null) || (x.gender && !s.f.gender) || (x.duration && !s.f.duration) || (x.symptoms.length && !s.f.symptoms.length);
   if (x.name && !s.f.name) s.f.name = x.name;
   if (x.age != null && s.f.age == null) s.f.age = x.age;
+  if (x.gender && !s.f.gender) s.f.gender = x.gender;
   if (x.duration && !s.f.duration) s.f.duration = x.duration;
   for (const k of x.symptoms) if (!s.f.symptoms.includes(k)) s.f.symptoms.push(k);
   s.f.child = s.f.child || x.child;
@@ -373,7 +424,22 @@ function absorb(s, x) {
 }
 
 // One conversational turn. Returns new session with .say (what Bina Line speaks) and optional .event
+// A request for a named doctor is answered first (in today or not), then the normal turn carries on
 export function turn(prev, text, parsed = null) {
+  const doc = !['done', 'emergency', 'help'].includes(prev.stage) && !prev.f.doctor && !prev.f.doctorAsked ? findDoctor(clean(text)) : null;
+  if (!doc) return turn0(prev, text, parsed);
+  const L = SAY[prev.lang], f = { ...prev.f, ...(doc.unknown ? { doctorAsked: doc.name } : { doctor: doc }) };
+  const note = doc.unknown ? L.docUnknown : doc.open ? L.docHere(doc.name, doc.dept) : L.docAway(doc.name);
+  const x = parsed || extract(text, prev.stage.startsWith('ask_') ? prev.stage.slice(4) : null);
+  if (x.emergency || x.symptoms.length || x.name || x.age != null || x.duration) {
+    const n = turn0({ ...prev, f }, text, parsed);
+    return ['emergency', 'help'].includes(n.stage) ? n : { ...n, say: `${note} ${n.say}` };
+  }
+  const s = { ...prev, f, say: null, event: null, choices: null, fails: 0 };
+  const nx = s.stage === 'confirm' ? ask(s, 'confirm') : ask(s, nextMissing(f));
+  return { ...nx, say: `${note} ${nx.say}` };
+}
+function turn0(prev, text, parsed = null) {
   const s = { ...prev, say: null, event: null, choices: null, nameJust: false, f: { ...prev.f, symptoms: [...prev.f.symptoms] } };
   if (['done', 'emergency', 'help'].includes(s.stage)) return s;
   const asking = s.stage.startsWith('ask_') ? s.stage.slice(4) : null;
@@ -438,6 +504,7 @@ export function turn(prev, text, parsed = null) {
     const before = JSON.stringify(s.f);
     if (x.name) s.f.name = x.name;
     if (x.age != null) s.f.age = x.age;
+    if (x.gender) s.f.gender = x.gender;
     if (x.duration) s.f.duration = x.duration;
     if (x.symptoms.length) s.f.symptoms = ALSO.test(c) ? [...new Set([...s.f.symptoms, ...x.symptoms])] : x.symptoms;
     if (!x.name && x.age == null && /naam|name/.test(c)) { const n = c.replace(/.*(naam|name)\s*(hai|is)?\s*/, '').replace(/\b(hai|ji)\b/g, '').trim(); if (n) s.f.name = nameSpell(n); }
@@ -453,6 +520,7 @@ export function turn(prev, text, parsed = null) {
   const hadName = !!s.f.name;
   const got = absorb(s, x);
 
+  if (!got && asking === 'gender' && s.fails >= 1) { s.f.gender = '?'; return ask({ ...s, fails: 0 }, nextMissing(s.f)); }
   if (!got) {
     if (s.stage === 'intake') return fail(s, x.confidence >= 0.4 ? SAY[s.lang].where : SAY[s.lang].what);
     return fail(s, `${SAY[s.lang].noise}`);
@@ -584,7 +652,7 @@ export function needKey(s) {
   if (['confirm', 'correct', 'done', 'emergency', 'help'].includes(s.stage) || s.choices) return null;
   if (s.stage === 'intake' && !s.f.symptoms.length) return 'what';
   const k = nextMissing(s.f);
-  return k === 'confirm' ? null : s.f.child && (k === 'name' || k === 'age') ? (k === 'name' ? 'childName' : 'childAge') : k;
+  return k === 'confirm' || k === 'gender' ? null : s.f.child && (k === 'name' || k === 'age') ? (k === 'name' ? 'childName' : 'childAge') : k;
 }
 
 export function checkLine(line, lang, key, said, reply = false) {

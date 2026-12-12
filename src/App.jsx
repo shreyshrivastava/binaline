@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI } from './engine.js';
-import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings } from './store.js';
+import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI, setHospital, deptNames } from './engine.js';
+import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings, saveDepts } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
 import { sttEnabled, recordAnswer, transcribe } from './stt.js';
@@ -253,11 +253,12 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
     if (n.event === 'needs_help' || n.event === 'handoff') addPatient({ name: n.f.name || 'Unknown', age: n.f.age, symptoms: sm.symptomsEn || 'unclear', dept: 'Needs help', urgency: n.event === 'handoff' ? 'amber' : 'green', status: 'help', summary: n.event === 'handoff' ? `Patient asked something not in the hospital knowledge base: "${text}". Bina Line did not guess and handed over to staff.` : `Did not describe a complaint after 3 tries, including a list of choices. Last said: "${text}". No priority: seen in arrival order.` });
     if (n.event === 'register') {
       const urgency = n.f.age >= 65 || n.f.age < 2 ? 'amber' : 'green';
-      const r = await addPatient({ ...(home && { status: 'booked' }), name: n.f.name, age: n.f.age, symptoms: staffLine(n.f, said.current.join(' ')), dept: sm.dept, urgency, summary: `${n.f.name}, ${n.f.age}: ${staffLine(n.f, said.current.join(' '))} Patient said: "${said.current.join(' · ').slice(0, 500)}". Language: ${n.lang === 'en' ? 'English' : 'Hindi'}. Routed to ${sm.dept}. No emergency signs reported.${n.f.nameUnsure ? ' NAME NOT CONFIRMED: patient said it was misheard twice; please check.' : ''}` });
+      const r = await addPatient({ ...(home && { status: 'booked' }), name: n.f.name, age: n.f.age, gender: n.f.gender, doctor: n.f.doctor?.open ? n.f.doctor.name : null, symptoms: staffLine(n.f, said.current.join(' ')), dept: sm.dept, urgency, summary: `${n.f.name}, ${n.f.age}${sm.genderEn ? `, ${sm.genderEn}` : ''}: ${staffLine(n.f, said.current.join(' '))}${n.f.doctor ? ` Asked for Dr ${n.f.doctor.name}${n.f.doctor.open ? '.' : ' (not in today).'}` : n.f.doctorAsked ? ` Asked for Dr ${n.f.doctorAsked} (not on the hospital's list).` : ''}${n.f.gender === '?' ? ' GENDER NOT HEARD: please ask.' : ''} Patient said: "${said.current.join(' · ').slice(0, 500)}". Language: ${n.lang === 'en' ? 'English' : 'Hindi'}. Routed to ${sm.dept}. No emergency signs reported.${n.f.nameUnsure ? ' NAME NOT CONFIRMED: patient said it was misheard twice; please check.' : ''}` });
       if (!r) { await binaSays(n.lang === 'en' ? 'Sorry, I could not save your registration. Please go to the counter; staff will register you.' : 'Maaf kijiye, aapka registration save nahin ho paaya. Kripya counter par jaaiye, staff aapka registration kar denge.', n.lang); return; }
       const t = { id: r.id, name: n.f.name, ahead: r.ahead, token: r.token, dept: r.dept, timeHi: fmtSlot(r.eta, Date.now(), 'hi'), timeEn: fmtSlot(r.eta, Date.now(), 'en'), lang: n.lang };
       setTicket(t);
-      await binaSays(SAY[n.lang].token(t) + (home ? ' ' + HOME[n.lang].arrive : ''), n.lang);
+      voiceMode.current = false; // booking done: say goodbye and stop listening
+      await binaSays(SAY[n.lang].token(t) + (home ? ' ' + HOME[n.lang].arrive : '') + ' ' + SAY[n.lang].bye, n.lang);
     } else if (n.say && n.ask && n.nameJust) await binaSays(await thinking(voiced(n.lang, n.ask, text, null, n.f.name).then((l) => (l === n.ask ? n.say : l)), n.lang), n.lang);
     else if (n.say) await binaSays(await thinking(voiced(n.lang, n.say, text, ['chat', 'offtopic'].includes(n.event) || n.fails > cur.fails ? needKey(n) : null), n.lang), n.lang);
   }
@@ -335,7 +336,9 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
   const tapMic = () => { voiceMode.current = true; silenceTries.current = 0; mic(); };
   const silenceTries = useRef(0);
 
-  async function start(l = uiLang) { voiceMode.current = true; silenceTries.current = 0; rec.current?.abort?.(); stopSpeaking(); const f = newSession(l); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; await binaSays(await greeting(l), l); listenNext(); }
+  async function start(l = uiLang) { getSetup().then((h) => setHospital(h.depts)).catch(() => {}); voiceMode.current = true; silenceTries.current = 0; rec.current?.abort?.(); stopSpeaking(); const f = newSession(l); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; await binaSays(await greeting(l), l); listenNext(); }
+  // Stop: no listening, no voice, back to the welcome screen. The next patient taps to start.
+  function idle() { voiceMode.current = false; rec.current?.abort?.(); stopSpeaking(); const f = newSession(uiLang); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; setLive(''); }
   const pickLang = (l) => { setUiLang(l); start(l); }; // a tap on a tab also unlocks sound, so Seva greets in that language
 
   async function playDemo(lines) {
@@ -357,11 +360,11 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
     if (started.current) return; started.current = true;
     canAutoplay().then((ok) => { if (ok && !sRef.current.history.length && !logRef.current) start(); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Kiosk: 30 s after a token, a handover or an emergency screen, greet the next patient
+  // Kiosk: 30 s after a token, a handover or an emergency screen, clear it (privacy) and wait quietly for the next patient's tap
   const finished = !!ticket || ['help', 'emergency'].includes(s.stage);
   useEffect(() => {
     if (!finished) return undefined;
-    const t = setTimeout(() => start(), 30000);
+    const t = setTimeout(() => idle(), 30000);
     return () => clearTimeout(t);
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const c = chatEnd.current?.parentElement; if (c) c.scrollTop = c.scrollHeight; /* scroll the chat only, never the page */ }, [log, live, ticket, showLog]); // also used by the presenter script (__binaDemo)
@@ -406,6 +409,9 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
             className="shrink-0 min-h-[56px] px-5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-lg md:text-xl font-bold cursor-pointer disabled:opacity-60 flex items-center gap-2">
             <Alert className="w-6 h-6" />{T.talkStaff}
           </button>
+        )}
+        {log.length > 0 && !ended && (
+          <button onClick={idle} className="shrink-0 min-h-[56px] px-5 rounded-full border-2 border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-lg md:text-xl font-bold cursor-pointer">{T.end}</button>
         )}
       </header>
 
@@ -589,7 +595,7 @@ const UI = {
     hint: 'एक बार दबाइए, फिर बस बोलिए।', start: 'शुरू करें', steps: ['तकलीफ़', 'नाम', 'उम्र', 'कब से', 'टोकन'],
     typeInstead: 'लिखकर बताइए', pill: 'सुन रही हूँ… बोलिए', tapToTalk: 'बोलने के लिए माइक दबाइए', yourToken: 'आपका टोकन', notCheck: 'यह डॉक्टर की जाँच नहीं है। तबीयत बिगड़े तो तुरंत कर्मचारी को बताइए।', wrongName: 'नाम ग़लत? बदलें', save: 'ठीक है',
     ahead: (n) => `आपके आगे ${n} लोग`, come: (t) => `लगभग ${t} आइए`, again: 'दोबारा सुनिए', newPatient: 'नया मरीज़',
-    you: 'आप', history: 'पूरी बातचीत देखें', back: 'वापस', talkStaff: 'कर्मचारी से बात करें', transferring: 'कर्मचारी को बुला दिया है, वे आ रहे हैं।', placeholder: 'या यहाँ लिखिए…',
+    you: 'आप', history: 'पूरी बातचीत देखें', back: 'वापस', talkStaff: 'कर्मचारी से बात करें', end: 'बातचीत बंद करें', transferring: 'कर्मचारी को बुला दिया है, वे आ रहे हैं।', placeholder: 'या यहाँ लिखिए…',
     emergency: ['यह ख़तरे की बात हो सकती है।', 'अभी आपातकालीन विभाग जाइए।', 'कर्मचारियों को बता दिया है।', 'वापस'],
     mic: {
       browser: 'इस ब्राउज़र में माइक नहीं चलता। नीचे लिखिए।',
@@ -604,7 +610,7 @@ const UI = {
     hint: 'Tap once, then just talk.', start: 'Start', steps: ['Problem', 'Name', 'Age', 'Since', 'Token'],
     typeInstead: 'Type instead', pill: 'Listening…', tapToTalk: 'Tap the mic to talk', yourToken: 'Your token', notCheck: 'This is not a medical check. If you feel worse, tell the staff at once.', wrongName: 'Wrong name? Change', save: 'Save',
     ahead: (n) => `${n} people ahead of you`, come: (t) => `Come around ${t}`, again: 'Hear again', newPatient: 'New patient',
-    you: 'You', history: 'See full conversation', back: 'Back', talkStaff: 'Talk to staff', transferring: 'Staff are on their way.', placeholder: 'Or type here…',
+    you: 'You', history: 'See full conversation', back: 'Back', talkStaff: 'Talk to staff', end: 'End conversation', transferring: 'Staff are on their way.', placeholder: 'Or type here…',
     emergency: ['This may be an emergency.', 'Go to the emergency ward now.', 'Staff have been told.', 'Back'],
     mic: {
       browser: "The mic doesn't work in this browser. Type below, or use Chrome.",
@@ -619,7 +625,7 @@ const UI = {
     hint: 'Ek baar tap kijiye, phir bas boliye.', start: 'Start karein', steps: ['Problem', 'Naam', 'Age', 'Kab se', 'Token'],
     typeInstead: 'Type karke bataiye', pill: 'Sun rahi hoon…', tapToTalk: 'Bolne ke liye mic tap kijiye', yourToken: 'Aapka token', notCheck: 'Yeh doctor ki jaanch nahin hai. Tabiyat bigde to turant staff ko bataiye.', wrongName: 'Naam galat? Change karein', save: 'Save',
     ahead: (n) => `Aapke aage ${n} log`, come: (t) => `Around ${t} aaiye`, again: 'Dobara suniye', newPatient: 'Naya patient',
-    you: 'Aap', history: 'Poori baatcheet dekhein', back: 'Wapas', talkStaff: 'Staff se baat karein', transferring: 'Staff ko bula diya hai, woh aa rahe hain.', placeholder: 'Ya yahan type kijiye…',
+    you: 'Aap', history: 'Poori baatcheet dekhein', back: 'Wapas', talkStaff: 'Staff se baat karein', end: 'Baat band karein', transferring: 'Staff ko bula diya hai, woh aa rahe hain.', placeholder: 'Ya yahan type kijiye…',
     emergency: ['Yeh emergency ho sakti hai.', 'Abhi emergency ward jaiye.', 'Staff ko bata diya hai.', 'Back'],
     mic: {
       browser: 'Is browser mein mic nahi chalta. Neeche type kijiye.',
@@ -809,17 +815,60 @@ function StartOver({ code }) { // eslint-disable-line react/prop-types
   );
 }
 
+// Departments and doctors for this hospital, and who is in today. Seva says so when a patient's department or doctor is not.
+/* eslint-disable react/prop-types */
+function DeptEditor({ depts, setDepts }) {
+  const [newDept, setNewDept] = useState('');
+  const [newDoc, setNewDoc] = useState({});
+  const edit = (i, ch) => setDepts(depts.map((d, j) => (j === i ? { ...d, ...ch } : d)));
+  const addDoc = (i) => { const n = (newDoc[i] || '').trim(); if (!n) return; edit(i, { doctors: [...depts[i].doctors, { name: n, open: true }] }); setNewDoc({ ...newDoc, [i]: '' }); };
+  const addDept = () => { const n = newDept.trim(); if (!n || depts.some((d) => d.name.toLowerCase() === n.toLowerCase())) return; setDepts([...depts, { name: n, open: true, doctors: [] }]); setNewDept(''); };
+  const small = 'rounded-full border border-stone-200 bg-white px-4 min-h-[44px] outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]';
+  return (
+    <fieldset className="mt-2 mb-4">
+      <legend className="text-sm font-semibold mb-1">Departments and doctors</legend>
+      <p className="text-xs text-stone-500 mb-3">Untick what is not running today. Patients for a closed department go to General Medicine. A patient can ask for a doctor by name.</p>
+      <ul className="space-y-3">
+        {depts.map((d, i) => (
+          <li key={d.name} className="rounded-2xl border border-stone-200 bg-white p-3">
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-2 font-semibold flex-1 cursor-pointer"><input type="checkbox" className="w-5 h-5" checked={d.open} onChange={(e) => edit(i, { open: e.target.checked })} />{d.name}{!d.open && <span className="text-xs font-normal text-red-700">closed today</span>}</label>
+              {!DEPTS.includes(d.name) && <button type="button" onClick={() => setDepts(depts.filter((_, j) => j !== i))} className="text-sm text-red-700 underline cursor-pointer" aria-label={`Remove ${d.name}`}>Remove</button>}
+            </div>
+            <ul className="mt-2 space-y-1 pl-7">
+              {d.doctors.map((doc, k) => (
+                <li key={k} className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" className="w-4 h-4" checked={doc.open} onChange={(e) => edit(i, { doctors: d.doctors.map((x, m) => (m === k ? { ...x, open: e.target.checked } : x)) })} />{doc.name}{!doc.open && <span className="text-xs text-red-700">not in today</span>}</label>
+                  <button type="button" onClick={() => edit(i, { doctors: d.doctors.filter((_, m) => m !== k) })} className="text-red-700 underline cursor-pointer" aria-label={`Remove ${doc.name}`}>Remove</button>
+                </li>))}
+            </ul>
+            <div className="flex gap-2 mt-2 pl-7">
+              <input value={newDoc[i] || ''} onChange={(e) => setNewDoc({ ...newDoc, [i]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDoc(i); } }} maxLength={60} placeholder="Doctor's name, e.g. Dr. Anita Sharma" aria-label={`Add a doctor to ${d.name}`} className={`${small} flex-1 text-sm`} />
+              <button type="button" onClick={() => addDoc(i)} className="px-4 min-h-[44px] rounded-full border border-stone-300 text-sm cursor-pointer">Add</button>
+            </div>
+          </li>))}
+      </ul>
+      <div className="flex gap-2 mt-3">
+        <input value={newDept} onChange={(e) => setNewDept(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDept(); } }} maxLength={40} placeholder="Another department, e.g. Dental" aria-label="Add a department" className={`${small} flex-1`} />
+        <button type="button" onClick={addDept} className="px-4 min-h-[44px] rounded-full border border-stone-300 cursor-pointer">Add</button>
+      </div>
+    </fieldset>
+  );
+}
+/* eslint-enable react/prop-types */
+
 function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-types
   const [f, setF] = useState({ hospital, address: '', pin: '', pin2: '' });
   const [ips, setIps] = useState([]);
-  useEffect(() => { getSetup().then((h) => { setIps(h.ips || []); setF((x) => ({ ...x, address: h.address || '' })); }).catch(() => {}); }, []);
+  const [depts, setDepts] = useState(null);
+  useEffect(() => { getSetup().then((h) => { setIps(h.ips || []); setF((x) => ({ ...x, address: h.address || '' })); setDepts(h.depts || DEPTS.map((name) => ({ name, open: true, doctors: [] }))); }).catch(() => {}); }, []);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setMsg('');
     if (f.pin && !/^\d{4,8}$/.test(f.pin)) return setMsg('PIN must be 4 to 8 digits');
     if (f.pin !== f.pin2) return setMsg('The two PINs do not match');
-    try { await saveSettings({ hospital: f.hospital, address: f.address, newPin: f.pin }); onClose(); } catch (x) { setMsg(x.message); }
+    try { await saveSettings({ hospital: f.hospital, address: f.address, newPin: f.pin }); if (depts) { await saveDepts(depts); setHospital(depts); } onClose(); } catch (x) { setMsg(x.message); }
   };
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
   return (
@@ -833,6 +882,7 @@ function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-typ
       <input id="s-pin" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
       <label className="block text-sm font-semibold mb-1" htmlFor="s-pin2">Type the new PIN again</label>
       <input id="s-pin2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
+      {depts && <DeptEditor depts={depts} setDepts={setDepts} />}
       {msg && <p role="alert" className="text-red-700 text-sm mb-2">{msg}</p>}
       <div className="flex gap-2">
         <button className="min-h-[48px] px-6 rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Save</button>
@@ -891,7 +941,8 @@ function Dashboard({ hospital, onSaved, onLogout }) { // eslint-disable-line rea
           <span className="shrink-0 w-14 h-14 rounded-2xl bg-[#075E54] text-white flex items-center justify-center text-2xl font-black">{p.token}</span>
           <span className="flex-1 min-w-0">
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold text-stone-900">{p.name}{p.age != null && `, ${p.age}`}</span>
+              <span className="font-bold text-stone-900">{p.name}{p.age != null && `, ${p.age}`}{p.gender && ` ${p.gender}`}</span>
+              {p.doctor && <span className="text-xs font-bold rounded-full px-2 py-0.5 bg-sky-50 text-sky-800 border border-sky-300">Dr {p.doctor}</span>}
               <span className={`text-xs font-bold rounded-full px-2 py-0.5 ${cls}`}>{label}</span>
               {p.age >= 65 && <span className="text-xs font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-400">65+</span>}
             </span>
@@ -907,7 +958,7 @@ function Dashboard({ hospital, onSaved, onLogout }) { // eslint-disable-line rea
           <select aria-label={`Change department for token ${p.token}`} className="min-h-[40px] rounded-full border border-stone-200 px-2 min-w-0 cursor-pointer" value=""
             onChange={(e) => e.target.value && update(p.id, { dept: e.target.value, status: 'waiting' })}>
             <option value="">Change dept…</option>
-            {DEPTS.filter((d) => d !== p.dept).map((d) => <option key={d}>{d}</option>)}
+            {deptNames().filter((d) => d !== p.dept).map((d) => <option key={d}>{d}</option>)}
           </select>
         </div>
       </li>
@@ -960,7 +1011,7 @@ function Dashboard({ hospital, onSaved, onLogout }) { // eslint-disable-line rea
         </section>
       ))}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {DEPTS.map((g) => {
+        {deptNames().map((g) => {
           const list = active.filter((p) => p.dept === g);
           return (
             <section key={g} className="rounded-3xl bg-white/70 border border-stone-100 p-4">
@@ -1010,7 +1061,7 @@ function Display() {
     }
     seen.current = ids;
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const depts = DEPTS.filter((d) => q.some((p) => p.dept === d && (p.status === 'called' || p.status === 'waiting')));
+  const depts = deptNames().filter((d) => q.some((p) => p.dept === d && (p.status === 'called' || p.status === 'waiting')));
   return (
     <div className="min-h-dvh bg-gradient-to-b from-white to-[#dff3e8] text-stone-900 flex flex-col" onClick={() => setSound(true)}>
       <header className="flex items-center gap-6 px-8 py-4 bg-white/80 border-b border-stone-100">
@@ -1040,6 +1091,7 @@ function Display() {
 
 export default function App() {
   const [tab, setTab] = useState(location.hash.slice(1) || 'patient');
+  useEffect(() => { getSetup().then((h) => setHospital(h.depts)).catch(() => {}); }, []); // the hospital's departments and doctors
   useEffect(() => { location.hash = tab === 'patient' ? '' : tab; }, [tab]);
   // follow address changes in an open tab (typing /#display after /#staff)
   useEffect(() => { const f = () => setTab(location.hash.slice(1) || 'patient'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);

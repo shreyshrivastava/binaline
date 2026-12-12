@@ -14,7 +14,7 @@ const D = {
   baat: 'बात', karenge: 'करेंगे', iska: 'इसका', jawab: 'जवाब', mere: 'मेरे', andaaza: 'अंदाज़ा', lagaungi: 'लगाऊँगी', karungi: 'करूँगी',
   ji: 'जी', saal: 'साल', lagbhag: 'लगभग', aayiye: 'आइए', aaiye: 'आइए', subah: 'सुबह', baje: 'बजे', dopahar: 'दोपहर', tak: 'तक',
   khula: 'खुला', rehta: 'रहता', somvar: 'सोमवार', mangalvar: 'मंगलवार', budhvar: 'बुधवार', guruvar: 'गुरुवार', shukravar: 'शुक्रवार',
-  shanivar: 'शनिवार', ravivar: 'रविवार', band: 'बंद', ghante: 'घंटे', parchi: 'पर्ची', fees: 'फ़ीस', rupaye: 'रुपये', waalon: 'वालों',
+  shanivar: 'शनिवार', ravivar: 'रविवार', band: 'बंद', unke: 'उनके', ghante: 'घंटे', parchi: 'पर्ची', fees: 'फ़ीस', rupaye: 'रुपये', waalon: 'वालों',
   liye: 'लिए', muft: 'मुफ़्त', haan: 'हाँ', yahan: 'यहाँ', chalta: 'चलता', saath: 'साथ', laaiye: 'लाइए', koi: 'कोई', bhi: 'भी',
   pehchaan: 'पहचान', patra: 'पत्र', purani: 'पुरानी', dawai: 'दवाई', par: 'पर', khoon: 'ख़ून', jaanch: 'जाँच', pehli: 'पहली',
   manzil: 'मंज़िल', kamra: 'कमरा', lete: 'लेते', hote: 'होते', bilkul: 'बिल्कुल', saamne: 'सामने', peene: 'पीने', paani: 'पानी',
@@ -81,7 +81,7 @@ export function nameToDeva(word) {
 const EN_D = {
   aadhaar: 'आधार', ayushman: 'आयुष्मान', doctor: 'डॉक्टर', emergency: 'इमरजेंसी', eye: 'आई', general: 'जनरल', gynaecology: 'गाइनकॉलजी',
   hospital: 'हॉस्पिटल', medicine: 'मेडिसिन', orthopaedics: 'ऑर्थोपेडिक्स', paediatrics: 'पीडियाट्रिक्स', skin: 'स्किन', staff: 'स्टाफ़',
-  banwane: 'बनवाने', banwati: 'बनवाती', rakhi: 'रखी', likhi: 'लिखी', kari: 'करी', nishaan: 'निशान', khatre: 'ख़तरे', aapatkaaleen: 'आपातकालीन', karmchaari: 'कर्मचारी', karmchaariyon: 'कर्मचारियों', poochtaachh: 'पूछताछ', khidki: 'खिड़की', saamaanya: 'सामान्य', netra: 'नेत्र', jaaiye: 'जाइए', rukiye: 'रुकिए', jaankari: 'जानकारी', sahej: 'सहेज',
+  banwane: 'बनवाने', banwati: 'बनवाती', rakhi: 'रखी', likhi: 'लिखी', kari: 'करी', purush: 'पुरुष', mahila: 'महिला', ladka: 'लड़का', ladki: 'लड़की', dikhaya: 'दिखाया', banegi: 'बनेगी', band: 'बंद', unke: 'उनके', nishaan: 'निशान', khatre: 'ख़तरे', aapatkaaleen: 'आपातकालीन', karmchaari: 'कर्मचारी', karmchaariyon: 'कर्मचारियों', poochtaachh: 'पूछताछ', khidki: 'खिड़की', saamaanya: 'सामान्य', netra: 'नेत्र', jaaiye: 'जाइए', rukiye: 'रुकिए', jaankari: 'जानकारी', sahej: 'सहेज',
   afternoon: 'आफ़्टरनून', dekhte: 'देखते', rahiye: 'रहिए', health: 'सेहत', second: 'सेकंड', age: 'एज', answer: 'आंसर', call: 'कॉल', card: 'कार्ड', change: 'चेंज', check: 'चेक', clear: 'क्लियर', cough: 'कफ़',
   counter: 'काउंटर', ear: 'ईयर', feeling: 'फ़ीलिंग', fever: 'फ़ीवर', first: 'फ़र्स्ट', floor: 'फ़्लोर', free: 'फ़्री', gate: 'गेट', ground: 'ग्राउंड',
   head: 'हेड', headache: 'हेडेक', help: 'हेल्प', holders: 'होल्डर्स', hours: 'आवर्स', human: 'ह्यूमन', inform: 'इन्फ़ॉर्म', itching: 'इचिंग',

@@ -52,3 +52,4 @@ export async function newSetup(code) { await (code ? post('/api/recover', { code
 // Forgot the PIN: the recovery code from setup sets a new one; returns the next recovery code
 export async function recover(code, newPin) { const r = await post('/api/recover', { code, newPin }); setPin(newPin); return r.recovery; }
 export async function saveSettings({ hospital, address, newPin }) { await op('settings', { hospital, address, ...(newPin && { newPin }) }); if (newPin) setPin(newPin); }
+export const saveDepts = (depts) => op('depts', { depts });

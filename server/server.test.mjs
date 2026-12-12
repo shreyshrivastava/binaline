@@ -28,6 +28,15 @@ try {
   assert.ok(full.some((p) => p.name === 'Test 1'), 'staff sees names');
 
   assert.equal((await post('/api/rename', { id: a.id, name: 'Test One' })).status, 200, 'patient fixes own name');
+  const depts = [{ name: 'General Medicine', open: true, doctors: [{ name: 'Dr. Anita Sharma', open: true }, { name: '', open: true }] }, { name: 'Dental', open: false }];
+  assert.equal((await post('/api/op', { op: 'depts', depts })).status, 401, 'departments need the staff PIN');
+  assert.equal((await post('/api/op', { op: 'depts', depts: [{ name: '' }] }, '9876')).status, 400, 'a department needs a name');
+  assert.equal((await post('/api/op', { op: 'depts', depts }, '9876')).status, 200);
+  assert.deepEqual((await (await get('/api/setup')).json()).depts, [{ name: 'General Medicine', open: true, doctors: [{ name: 'Dr. Anita Sharma', open: true }] }, { name: 'Dental', open: false, doctors: [] }], 'kiosk reads departments and doctors; blank doctor dropped');
+  const g = await (await post('/api/patients', { name: 'Geeta', age: 40, gender: 'F', doctor: 'Anita Sharma', dept: 'General Medicine' })).json();
+  const gr = (await (await get('/api/queue', '9876')).json()).find((p) => p.id === g.id);
+  assert.equal(gr.gender, 'F'); assert.equal(gr.doctor, 'Anita Sharma');
+  assert.equal((await (await get('/api/queue')).json()).find((p) => p.id === g.id).doctor, undefined, 'hall view carries no doctor or gender');
   const home = await (await post('/api/patients', { name: 'Home 1', age: 40, symptoms: 'fever', dept: 'Home test', status: 'booked' })).json();
   const walk = await (await post('/api/patients', { name: 'Walk 1', age: 40, symptoms: 'rash', dept: 'Home test' })).json();
   assert.equal(walk.ahead, 1, 'a patient booked from home counts in the line');
@@ -57,7 +66,7 @@ try {
   assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, 'setup returns a one-time recovery code');
   assert.ok(!JSON.stringify(new DatabaseSync(join(dir, 'fresh.db')).prepare('SELECT v FROM meta').all()).includes(code) , 'recovery code stored hashed, never as text');
   assert.equal((await post('/api/setup', { pin: '0000' })).status, 403, 'setup cannot be run twice');
-  assert.deepEqual(await (await get('/api/setup')).json(), { needed: false, hospital: 'PHC Sitapur', address: 'Station Road, Sitapur' });
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: false, hospital: 'PHC Sitapur', address: 'Station Road, Sitapur', depts: null });
   assert.equal((await get('/api/queue', '4821')).status, 200, 'chosen PIN works');
   assert.equal((await post('/api/op', { op: 'settings', newPin: '5555' }, '4821')).status, 200, 'PIN changed');
   assert.equal((await get('/api/queue', '4821')).status, 401, 'old PIN stops working');
@@ -74,7 +83,7 @@ try {
   // a new setup from the screen: with the PIN (Settings) or the recovery code (Forgot PIN)
   assert.equal((await post('/api/op', { op: 'newSetup' }, '0000')).status, 401, 'new setup needs the PIN');
   assert.equal((await post('/api/op', { op: 'newSetup' }, '2468')).status, 200);
-  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '' }, 'new setup from Settings brings back setup');
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '', depts: null }, 'new setup from Settings brings back setup');
   let r2 = await (await post('/api/setup', { pin: '2468', hospital: 'PHC Sitapur' })).json();
   assert.equal((await post('/api/recover', { code: 'AAAA-BBBB-CCCC', fresh: true })).status, 401, 'fresh start needs the right code');
   assert.equal((await post('/api/recover', { code: r2.recovery, fresh: true })).status, 200);
@@ -84,7 +93,7 @@ try {
   srv.kill(); await new Promise((r) => srv.on('exit', r));
   await new Promise((ok) => spawn(process.execPath, ['server/index.mjs', '--new-setup'], { env: { ...process.env, STAFF_PIN: '', DB_PATH: join(dir, 'fresh.db') } }).on('exit', ok));
   srv = await start({}, join(dir, 'fresh.db'));
-  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '' }, '--new-setup brings back the setup screen');
+  assert.deepEqual(await (await get('/api/setup')).json(), { needed: true, hospital: '', address: '', depts: null }, '--new-setup brings back the setup screen');
   assert.equal((await get('/api/queue', '2468')).status, 401, 'old PIN gone after a new setup');
   await post('/api/setup', { pin: '5555', hospital: 'PHC Sitapur' });
   for (let i = 0; i < 5; i++) await get('/api/queue', '0000');

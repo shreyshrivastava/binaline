@@ -137,12 +137,18 @@ All of these are optional; `docker compose up` works with none set and without a
 
 ## How it works
 
-```
-Patient speaks ─▶ Wispr Flow (if WISPR_API_KEY is set), else local Hindi Whisper, else Chrome speech-to-text ─▶ Devanagari → Roman Hindi (translit.js)
-   ─▶ rules (engine.js): symptoms, emergencies, name/age/duration   ◀─ local LLM (Ollama) may only fill name/age/duration
-   ─▶ conversation state machine: decides what Seva needs next ─▶ token + queue (store.js) ─▶ staff dashboard / hall display
-   ─▶ local LLM words her reply ─▶ checkLine() ─▶ Kokoro voice (tts/server.py) or browser voice as fallback
-```
+![How Bina Line works: listen, understand and decide, speak, queue, with the fallback for each step](docs/architecture.svg)
+
+Every step has a backup, so a booking never depends on one service:
+
+| Step | Normally | If that fails |
+|---|---|---|
+| Listen | Whisper on this computer (Hindi and English models); Wispr Flow first if `WISPR_API_KEY` is set | Wispr error or no internet: local Whisper. Voice service down: Chrome's recogniser |
+| Understand | Rules decide everything; Gemma 3 4B (Ollama) fills details the rules missed and words the next question | Gemma off, slow, or its line fails the guardrail check: rules alone with fixed lines |
+| Speak | Kokoro voice on this computer | Chrome's voice |
+| Queue | SQLite queue server, live to the staff screen and hall TV | Kiosk can't save: Seva sends the patient to the counter |
+
+Emergencies, departments, doctors and who is in today are always decided by the rules, never by the model.
 
 ### Speech-to-text
 

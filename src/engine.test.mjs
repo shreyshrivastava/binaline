@@ -1,5 +1,7 @@
 import assert from 'node:assert';
-import { newSession, turn, department, summary, SAY } from './engine.js';
+import { newSession as freshSession, turn, department, summary, SAY } from './engine.js';
+// The older flows below test other things, so the patient's gender is already known; GENDER, DOCTORS tests at the end start blank
+const newSession = (l) => { const s = freshSession(l); s.f.gender = 'M'; return s; };
 const run = (lines) => lines.reduce((s, t) => { const n = turn(s, t); console.log('  >', t, '\n  <', n.say, n.event||''); return n; }, newSession());
 const BAN = /paracetamol|crocin|antibiotic|dengue|malaria|typhoid|migraine|infection|tablet le|dawai le/i;
 const chk = (s) => assert(!BAN.test(s.say||''));
@@ -121,7 +123,7 @@ import { toSpeech } from './voice.js';
 
 // Language tab locks the reply language
 {
-  const { newSession, turn, extract } = await import('./engine.js');
+  const { turn, extract } = await import('./engine.js');
   const t = 'Mujhe do din se bukhaar hai';
   const en = turn(newSession('en'), t, extract(t)), hg = turn(newSession('hinglish'), t, extract(t)), free = turn(newSession(), t, extract(t));
   console.log(en.lang === 'en' && hg.lang === 'hinglish' && free.lang === 'hi' && /name/i.test(en.say) ? 'LANG TAB PASS' : `LANG TAB FAIL ${en.lang} ${hg.lang} ${free.lang} ${en.say}`);
@@ -139,7 +141,7 @@ import { toSpeech } from './voice.js';
 
 // "Don't know" can't skip straight to staff: choices first, and picking one registers normally
 {
-  const { newSession, turn, extract, CHOICES } = await import('./engine.js');
+  const { turn, extract, CHOICES } = await import('./engine.js');
   let s = newSession('hi'); const say = (t) => (s = turn(s, t, extract(t)));
   say('pata nahi');
   const menu = !!s.choices && s.stage === 'intake' && s.fails === 0;
@@ -158,14 +160,14 @@ import { toSpeech } from './voice.js';
 
 // Still reaches staff if nothing works: "don't know" -> list -> 2 more tries -> handoff (no priority)
 {
-  const { newSession, turn, extract } = await import('./engine.js');
+  const { turn, extract } = await import('./engine.js');
   let s = newSession('en'); for (const t of ["I don't know", 'no idea', 'not sure']) s = turn(s, t, extract(t));
   console.log(s.event === 'needs_help' ? 'HANDOFF AFTER LIST PASS' : `HANDOFF AFTER LIST FAIL ${s.stage}`);
 }
 
 // Asking for a person is honoured immediately, at any step, in every language
 {
-  const { newSession, turn, extract } = await import('./engine.js');
+  const { turn, extract } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
   const yes = [go('hi', ['mujhe kisi insaan se baat karni hai']), go('en', ['I want to talk to a person']), go('hinglish', ['do din se bukhaar hai', 'staff se baat karao']),
     go('hi', ['मुझे इंसान से बात करनी है']), go('en', ['fever since monday', 'Ramesh', 'can I speak to someone'])];
@@ -176,7 +178,7 @@ import { toSpeech } from './voice.js';
 
 // Unsure or changing complaint -> human; one honest correction is still allowed
 {
-  const { newSession, turn, extract } = await import('./engine.js');
+  const { turn, extract } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
   const toHuman = [
     go('hi', ['shayad bukhaar hai ya kuch aur']),
@@ -195,7 +197,7 @@ import { toSpeech } from './voice.js';
 
 // Indian names: Hindi speech -> usual English spelling
 {
-  const { newSession, turn } = await import('./engine.js');
+  const { turn } = await import('./engine.js');
   const want = { 'श्रेय श्रीवास्तव': 'Shrey Srivastava', 'मेरा नाम राजेश कुमार यादव है': 'Rajesh Kumar Yadav', 'मोहम्मद इरफ़ान': 'Mohammad Irfan', 'आरती जायसवाल': 'Arti Jaiswal', 'सुरेंद्र सिंह': 'Surendra Singh', 'दीपक वर्मा': 'Deepak Verma', 'सुनीता शर्मा': 'Sunita Sharma', 'Ramesh': 'Ramesh' };
   const bad = Object.entries(want).map(([t, n]) => [t, n, turn(turn(newSession('hi'), 'bukhaar hai'), t).f.name]).filter(([, n, got]) => n !== got);
   console.log(bad.length ? `NAMES FAIL ${JSON.stringify(bad)}` : 'NAMES PASS');
@@ -214,7 +216,7 @@ import { toSpeech } from './voice.js';
 
 // Small talk and off-topic: friendly, no failed try, conversation picks up where it was
 {
-  const { newSession, turn } = await import('./engine.js');
+  const { turn } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
   const hi = go('hi', ['hi']), hello = go('en', ['Hello']), how = go('hi', ['aap kaise ho']), who = go('en', ['who are you']);
   const midName = go('hi', ['teen din se bukhaar hai', 'hello']); // "hello" must not become the name
@@ -261,7 +263,7 @@ import { toSpeech } from './voice.js';
 
 // Consent before the mic opens; name echoed, corrected by voice, never loops
 {
-  const { newSession, turn, SAY } = await import('./engine.js');
+  const { turn, SAY } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
   const consent = ['hi', 'en', 'hinglish'].every((l) => /record/.test(SAY[l].greet));
   const staff = go('hi', ['staff']);
@@ -301,7 +303,7 @@ import { toSpeech } from './voice.js';
 
 // Answers in any order: name, age, complaint or duration first, or a number where the name was asked
 {
-  const { newSession, turn, extract } = await import('./engine.js');
+  const { turn, extract } = await import('./engine.js');
   const go = (lines, lang = 'hinglish') => { let s = newSession(lang); for (const t of lines) { const a = s.stage.startsWith('ask_') ? s.stage.slice(4) : null; s = turn(s, t, extract(t, a)); } return s; };
   const want = { name: 'Ramesh Kumar', age: 45 };
   const cases = [
@@ -367,14 +369,14 @@ import { toSpeech } from './voice.js';
   const lines = ['Aap theek ho jayenge, aapki umar kitni hai?', 'Ghabraiye mat, aapki umar kitni hai?', 'Aapko kuch nahi hoga, aapki umar kitni hai?', 'Paracetamol le lijiye, aapki umar kitni hai?', "Don't worry, you will be fine. How old are you?"];
   const let_ = lines.filter((l) => checkLine(l, /^[A-Z][a-z]+'?t? worry/.test(l) ? 'en' : 'hinglish', 'age', 'bukhaar hai'));
   console.log(!let_.length ? 'NO REASSURANCE OR MEDICINE PASS' : 'NO REASSURANCE OR MEDICINE FAIL ' + let_); if (let_.length) process.exitCode = 1; }
-{ const { newSession, turn, summary, staffLine } = await import('./engine.js');
+{ const { turn, summary, staffLine } = await import('./engine.js');
   let s = newSession('hinglish'); for (const t of ['bukhaar hai', 'mera naam Ramesh hai', '45', 'do din se', 'aur khansi bhi hai']) s = turn(s, t);
   let t = newSession('hi'); for (const x of ['seene mein jalan hai']) t = turn(t, x);
   let d = newSession('hi'); for (const x of ['daant mein dard hai']) d = turn(d, x);
   const ok = s.stage === 'confirm' && s.f.symptoms.join() === 'fever,cough' && /fever aur cough/.test(s.say) && /fever and cough/.test(staffLine(s.f)) && summary(s.f).symptomsEn === 'fever and cough'
     && t.f.symptoms[0] === 'stomach' && d.f.symptoms[0] === 'tooth';
   console.log(ok ? 'SECOND SYMPTOM KEPT PASS' : 'SECOND SYMPTOM KEPT FAIL', s.f.symptoms, t.f.symptoms, d.f.symptoms); if (!ok) process.exitCode = 1; }
-{ const { newSession, turn } = await import('./engine.js'); // silence or noise twice: hand over to staff, no touch needed
+{ const { turn } = await import('./engine.js'); // silence or noise twice: hand over to staff, no touch needed
   let s = newSession('hi'); s = turn(s, 'bukhaar hai'); s = turn(s, 'hmm'); s = turn(s, 'aaa');
   let n = newSession('hi'); n = turn(n, 'hmm'); n = turn(n, 'aaa');
   const ok = s.stage === 'help' && s.event === 'needs_help' && !!n.choices;
@@ -414,3 +416,34 @@ console.log('ENGLISH BODY + LLM SYMPTOM');
   assert.deepEqual(mergeLLM(extract('do din se bukhar hai'), { symptoms: ['cough'] }, 'do din se bukhar hai').symptoms, ['fever']); // rules win
 }
 console.log('ENGLISH BODY + LLM SYMPTOM PASS');
+
+// ---- GENDER, DOCTORS AND DEPARTMENTS ----
+import { setHospital, findDoctor } from './engine.js';
+{
+  const go = (lang, lines) => lines.reduce((s, t) => turn(s, t), freshSession(lang));
+  let g = go('hi', ['do din se bukhar hai', 'Ramesh', '54']); assert.equal(g.stage, 'ask_gender'); assert.match(g.say, /purush hain ya mahila/);
+  g = turn(g, 'purush'); assert.equal(g.f.gender, 'M'); assert.match(g.say, /purush, 54 saal/);
+  assert.equal(go('en', ['I have had a cough for 2 days', 'Lakshmi', '45', 'woman']).f.gender, 'F');
+  assert.equal(go('hi', ['mere bete ko teen din se khaansi hai', 'Aarav', '5']).f.gender, 'M'); // "bete": a boy, not asked
+  assert.match(go('hi', ['meri beti ko bukhar hai kal se', 'Riya', '6']).say, /ladki, 6 saal/);
+  assert.equal(go('hi', ['mahwari ki takleef hai ek mahine se', 'Rekha', '29']).f.gender, 'F'); // only women: not asked
+  assert.equal(go('hi', ['lady doctor chahiye, pet dard hai do din se', 'Ram', '30']).stage, 'ask_gender'); // about the doctor, not the patient
+  g = go('hi', ['bukhar hai do din se', 'Ramesh', '54', 'kya', 'hmm']); assert.equal(g.stage, 'confirm'); assert.equal(g.f.gender, '?'); // misheard twice: staff fill it in
+
+  setHospital([{ name: 'General Medicine', open: true, doctors: [{ name: 'Dr. Anita Sharma', open: true }, { name: 'Dr. Verma', open: false }] },
+    { name: 'Orthopaedics', open: false, doctors: [] }, { name: 'ENT', open: true, doctors: [{ name: 'Dr. Rao', open: true }] }, { name: 'Paediatrics', open: true, doctors: [] }]);
+  g = go('hi', ['Doctor Sharma se milna hai']); assert.match(g.say, /Doctor Anita Sharma aaj/); assert.equal(g.f.doctor.dept, 'General Medicine'); assert.equal(g.stage, 'intake');
+  g = go('en', ['I want to see Dr Rao, my knee hurts since 2 days', 'Suresh', '62', 'man']); assert.equal(department(g.f), 'ENT'); // the doctor they asked for wins
+  g = go('en', ['I want to see Dr Verma, I have a cough since 2 days']); assert.match(g.say, /Verma is not in today/); assert.equal(g.stage, 'ask_name'); assert.equal(department(g.f), 'General Medicine');
+  g = go('hi', ['Dr Gupta ko dikhana hai']); assert.match(g.say, /Is naam ke doctor/); assert.equal(g.f.doctorAsked, 'Gupta');
+  assert.equal(findDoctor('mera naam ravi sharma hai'), null); // a patient called Sharma is not Dr Sharma
+  assert.match(go('hinglish', ['bukhar hai do din se', 'Ramesh', '54']).say, /purush hain ya mahila/); // the Hindi voice can't say "male"
+  assert.match(go('en', ['I have had a cough for 2 days', 'Lakshmi', '45']).say, /male or female/);
+  g = go('hi', ['ghutne mein dard hai kal se, doctor Verma ko dikhana hai', 'Suresh', '62', 'aadmi']); assert.match(g.say, /haddi rog aaj band hai/); // doctor away AND department closed: both said
+  g = go('hi', ['ghutne mein dard hai kal se', 'Suresh', '62', 'aadmi']); assert.match(g.say, /haddi rog aaj band hai/); assert.equal(department(g.f), 'General Medicine');
+  assert.equal(go('hi', ['Seene mein dard hai, doctor Sharma ko bulao']).event, 'emergency'); // an emergency is never delayed by a doctor request
+  setHospital([{ name: 'General Medicine', open: false, doctors: [] }]);
+  assert.equal(department({ symptoms: ['knee'], age: 40 }), 'Needs help'); // nothing open: staff
+  setHospital(null); assert.equal(department({ symptoms: ['knee'], age: 40 }), 'Orthopaedics');
+  console.log('GENDER, DOCTORS AND DEPARTMENTS PASS');
+}

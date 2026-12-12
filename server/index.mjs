@@ -2,8 +2,8 @@
 //   GET  /api/queue            hall view (token, dept, status only: no names)  · with X-Staff-Pin: full records
 //   GET  /api/events[?pin=]    the same, pushed live (Server-Sent Events)
 //   POST /api/patients         kiosk registers a patient; the server gives the token
-//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings, newSetup
-//   GET  /api/setup            {needed, hospital}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN -> one-time recovery code
+//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings, depts, newSetup
+//   GET  /api/setup            {needed, hospital, depts}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN -> one-time recovery code
 //   POST /api/recover          forgot the PIN: {code, newPin} with the recovery code -> new PIN and a new recovery code
 // Lost both? On the hospital computer: node server/index.mjs --new-setup (wipes PIN, name and records; next visit shows setup)
 // Needs Node 22+ (built-in node:sqlite). Run: node server/index.mjs
@@ -68,6 +68,14 @@ const recoveryOk = (code) => {
   const [salt, h] = (getMeta('recovery') || '').split(':');
   return typeof code === 'string' && !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(code.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,4}/g)?.join('-') || '', salt, 32));
 };
+// The hospital's departments and doctors, and who is in today: [{ name, open, doctors: [{ name, open }] }]
+const getDepts = () => { try { return JSON.parse(getMeta('depts') || 'null'); } catch { return null; } };
+const cleanDepts = (d) => {
+  if (!Array.isArray(d) || d.length > 30) return null;
+  const out = d.map((x) => ({ name: STR(x?.name, 40)?.trim(), open: x?.open !== false,
+    doctors: (Array.isArray(x?.doctors) ? x.doctors.slice(0, 30) : []).map((doc) => ({ name: STR(doc?.name, 60)?.trim(), open: doc?.open !== false })).filter((doc) => doc.name) }));
+  return out.every((x) => x.name) ? out : null;
+};
 const validPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
 // 5 wrong PINs lock staff login for a minute, so a 4-digit PIN can't be guessed by trying them all
 let fails = 0, lockedUntil = 0;
@@ -109,7 +117,8 @@ function add(p) {
 const STR = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined);
 const clean = (p) => ({ name: STR(p.name, 60) || 'Unknown', age: Number.isFinite(p.age) ? Math.max(0, Math.min(120, p.age)) : null,
   symptoms: STR(p.symptoms, 300) || '', dept: STR(p.dept, 40) || 'Needs help', urgency: ['red', 'amber', 'green'].includes(p.urgency) ? p.urgency : 'green',
-  status: ['waiting', 'emergency', 'help', 'booked'].includes(p.status) ? p.status : 'waiting', summary: STR(p.summary, 1000) || '' });
+  status: ['waiting', 'emergency', 'help', 'booked'].includes(p.status) ? p.status : 'waiting', summary: STR(p.summary, 1000) || '',
+  gender: ['F', 'M', 'O'].includes(p.gender) ? p.gender : null, doctor: STR(p.doctor, 60) || null });
 
 const PATCHABLE = ['status', 'dept'];
 const OPS = {
@@ -132,7 +141,7 @@ http.createServer(async (req, res) => {
   const chk = checkPin(sent), staff = chk === true;
   const denied = (res) => json(res, chk === 'locked' ? 429 : 401, { error: chk === 'locked' ? 'too many wrong PINs; wait a minute' : setupNeeded() ? 'set up first' : 'wrong PIN' });
   try {
-    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '', address: getMeta('address') || '', ...(staff && { ips: lanIps() }) });
+    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '', address: getMeta('address') || '', depts: getDepts(), ...(staff && { ips: lanIps() }) });
     if (req.method === 'POST' && url.pathname === '/api/setup') {
       if (!setupNeeded()) return json(res, 403, { error: 'already set up; change settings from the staff screen' });
       const { pin, hospital, address } = await body(req);
@@ -185,6 +194,7 @@ http.createServer(async (req, res) => {
         if (typeof args.address === 'string') setMeta('address', args.address.slice(0, 200).trim());
         return json(res, 200, { ok: true });
       }
+      if (op === 'depts') { const d = cleanDepts(args.depts); if (!d) return json(res, 400, { error: 'every department needs a name (at most 30)' }); setMeta('depts', JSON.stringify(d)); return json(res, 200, { ok: true }); }
       if (!OPS[op]) return json(res, 400, { error: 'unknown op' });
       OPS[op](args); broadcast(); return json(res, 200, { ok: true });
     }
