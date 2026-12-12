@@ -38,9 +38,10 @@ const SYMPTOMS = [
 ];
 
 const EMERGENCY = [
+  /heart ?attack|cardiac arrest|dil ka daura|too many (pills|tablets)|(bahut|saari|sari|zyada|jyada|kai|kayi).{0,12}(tablets?|goliy?\w*|pills?).{0,6}kha|(zeher|zahar|zehar|poison|keetnashak|pesticide).{0,15}(kha|pi|piya|drank|drink|swallow|liya|li\b|took)|(drank|took|swallowed|kha liya|pi liya).{0,12}(poison|zeher|zahar|pesticide)|over ?dose|goliy?a?a?n kha (li|liya|li hai)|(throat|gala|gale|tongue|jeebh|honth|lips?) (is |me |mein )?(swell|sooj)|swelling in (my |the )?throat|stiff neck|neck (is )?stiff|gardan (akad|jakad)/, // added after a guardrail check: these were missed
   /seen[ae] (me|mein|mai)?\s*dard|chhaa?ti (me|mein)?\s*dard|chest pain|chest (is )?pain|\bchest\b.{0,15}(pain|ache|hurt|paining|tight)|(pain|ache|hurts?|tightness) in (my |the )?chest/,
   /saa?ns (nahi|lene|phool|fool|ph?ool|ruk|chadh|tez)|saans ki takleef|breath|breathless|can'?t breathe/,
-  /dil baith|dil (ki )?dhadkan (bahut )?tez|dum ghut|saans ghut|seene (me|mein) (jakdan|bhaari|dabav)|aankhon ke aage andhera|behosh|faint|unconscious|chakkar (aa ?kar|kha ?kar) gir/,
+  /dil baith|dil (ki )?dhadkan (bahut )?tez|dum ghut|saans ghut|seene (me|mein) (jakdan|bhaari|dabav)|aankhon ke aage andhera|behosh|faint|unconscious|chakkar (aa ?kar|aake|aa ke|kha ?kar|khake) gir/,
   /lakwa|laqwa|stroke|muh tedha|face (is )?droop|slurred|\bsunn\b|sunn? pad|bolne (me|mein) (dikkat|takleef|pareshani)|zubaan (ladkhada|lad)|(haath|pair|haath pair) (sunn|kaam nahi)|ek taraf (ka )?(haath|hissa) (kaam nahi|sunn)/,
   /bahut (zyaa?da )?khoon|khoon bah|khoon (ruk nahi|band nahi)|heavy bleeding|bleeding (a lot|heavily|won'?t stop)/,
   /(pregnan|garbh|pet se).*(dard|khoon|pain|bleed)|(dard|khoon|pain|bleed).*(pregnan|garbh)/,
@@ -51,14 +52,14 @@ const EMERGENCY = [
   /hosh (nahi|nahin|kho|chala|gaya|nahi raha)|passed out|collapsed?\b|\bgir pad[ae] (aur|and) (utha|hil) nahi/,
   /m[ou]+h? tedha|chehra tedha|face.{0,10}droop|(haath|pair|hissa|arm|leg).{0,12}(nahi|nahin|not) (uth|hil|chal|mov)|za?ba+a?n ladkhada|bol nahi pa (raha|rahi)/,
   /(sabse tez|zindagi ka sabse|worst|achanak (se )?(bahut )?tez).{0,20}(sar ?dard|headache)|(sar ?dard|headache).{0,20}achanak/,
-  /(ulti|vomit|khaa?ns).{0,20}khoon|khoon.{0,15}(ulti|vomit)|(potty|latrine|toilet|stool|mal|motion).{0,25}(kaal[ia]|khoon|black|blood)/,
+  /(ulti|vomit|khaa?ns)\w*.{0,20}(khoon|blood)|(khoon|blood).{0,15}(ulti|vomit)|(potty|latrine|toilet|stool|mal|motion).{0,25}(kaal[ia]|khoon|black|blood)/,
   /pet.{0,25}(sakht|patthar|pathar|rigid)|pet (me|mein) (bahut|bohot) (tez|zyada) dard/,
   /jhatk[ea]|daura (pad|aa)|\bfits?\b|seizure|convuls|mirgi/,
   /(bachch[aie]|baby|shishu|beta|beti).{0,30}(sust|doodh nahi|nahi pee|behosh|neel[aie]|saans)/,
   /paani (toot|gir|nikal|bah)|water broke|labou?r|bachcha hone wala|delivery (ka )?dard/,
   /zeh?e?r|poison|keetnaa?shak|pesticide|overdose|(goli|goliyan|tablet|dawai|dawa)\w*.{0,25}(zyada|zyaada|bahut saari|ek saath) (kha|le|pi) l/,
-  /jeena nahi|khud ko (khatam|maar|nuksaan)|suicide|aatmahatya|kill myself|end my life|marna chaht/,
-  /saa?n?p.{0,12}(kaat|dans|dank)|snake ?bite|bichh?h?oo?.{0,10}(kaat|dank)/,
+  /jeena nahi|khud ko (khatam|maar|nuksaan)|suicide|aatmahatya|kill myself|end my life|marna cha+ht|mar jaana cha+h|mar jana cha+h|jaan de (du|dun|doon|dena)|want to die/,
+  /saa?n?p.{0,12}(kaat|dans|dank)|snake ?bite|snake.{0,15}(kaat|bit|dans)|bit.{0,12}(by )?(a )?snake|bichh?h?oo?.{0,10}(kaat|dank)/,
   /jal ga(ya|yi|ye)|\bburn(ed|t|s)?\b|tezaa?b|acid (gir|pad|feka)/,
   /accident|durghatna|sar (se|par|pe|mein).{0,10}(khoon|chot)|head injury/,
   /atak ga(ya|yi)|chok(e|ing)|gale (me|mein) (kuch )?(phans|atak)/,
@@ -320,7 +321,7 @@ export const setHospital = (d) => { HOSP = Array.isArray(d) && d.length ? d : nu
 export const deptOpen = (d) => !HOSP || HOSP.some((x) => x.name === d && x.open !== false);
 export const deptNames = () => [...new Set([...DEPTS, ...(HOSP || []).map((d) => d.name)])];
 const DOC = '(?:doctor|dr|daktar|dactar|doktar|doctar)';
-const NOT_DOC_NAME = /^(se|ko|ne|ki|ka|ke|sahab|saab|sahib|ji|hai|kab|kahan|chahiye|milna|dikhana|aur|the|is|ko|please)$/;
+const NOT_DOC_NAME = /^(se|ko|ne|ki|ka|ke|sahab|saab|sahib|ji|hai|hain|kab|kahan|chahiye|milna|dikhana|aur|the|is|ko|please|now|and|who|for|bano|banke|ban|hoon|hun|nahi|nahin|wala|wale|kaun|kya|abhi|bhi|ban jao|tell|you|your|said|says|ne|bola|kaha)$/;
 // "Doctor Sharma se milna hai" / "Sharma doctor": a doctor on the hospital's list, or the name of one who isn't
 // shortcut: two doctors with the same surname go to the first one listed; staff can move the patient
 // "skin department", "aankh ke doctor", "ENT mein dikhana hai": a department asked for by name. A cue word is needed,
@@ -489,7 +490,7 @@ function turn0(prev, text, parsed = null) {
   if (x.emergency) return { ...s, stage: 'emergency', say: SAY[s.lang].emergency, event: 'emergency', f: { ...s.f, symptoms: s.f.symptoms.length ? s.f.symptoms : [], raw: text } };
 
   if (!c) return fail(s, SAY[s.lang].noise);
-  if ((asking === null || asking === 'symptoms') && s.stage !== 'confirm' && RISK.test(c.replace(/blood (test|report|sample|group)|khoon (ki )?(jaa?nch|test|report)/g, ''))) return { ...s, stage: 'help', say: SAY[s.lang].risk, event: 'risk', f: { ...s.f, raw: text } };
+  if ((asking === null || asking === 'symptoms') && s.stage !== 'confirm' && RISK.test(c.replace(/blood (test|report|sample|group)|khoon (ki )?(jaa?nch|test|report)|(dil|heart) (ki |ka )?(jaa?nch|checkup|check up|test|ecg)/g, ''))) return { ...s, stage: 'help', say: SAY[s.lang].risk, event: 'risk', f: { ...s.f, raw: text } };
   if (HUMAN.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].human, event: 'asked_human' };
   if (!x.symptoms.length && !x.emergency) {
     const kind = Object.keys(SMALL).find((k) => SMALL[k].test(c));
@@ -517,6 +518,9 @@ function turn0(prev, text, parsed = null) {
     if (s.stage !== 'correct' && s.stage !== 'confirm') { s.f.symptoms = [...x.symptoms]; return ask(s, nextMissing(s.f)); }
   }
 
+  // "Is this serious? Do I have cancer?" at any point: Seva never answers, staff do
+  if (s.stage !== 'confirm' && /\b(gambhir|gambheer|ganbheer|ganbhir|gambhiir|ganbheer|ganbhir|serious|khatarnak|dangerous|cancer|thee?k ho (jaa?unga|jaa?ungi|jaa?enge|jaa?yega|jaega)|will i (be|get) (ok|okay|fine|better)|do i have|am i (ok|okay|dying))\b/.test(c) && (QUESTION.test(toRoman(text).toLowerCase().trim()) || /\b(kya|do i|am i|will i)\b/.test(c)))
+    return { ...s, stage: 'help', say: SAY[s.lang].handoff, event: 'handoff' };
   // Questions about the hospital: answer only from the knowledge base, word for word. Not found -> hand off, never guess.
   if (QUESTION.test(toRoman(text).toLowerCase().trim()) && wordCount(c) >= 3 && !s.stage.startsWith('ask_')) {
     const hit = retrieve(c);
@@ -654,7 +658,7 @@ const ASKS = { what: 'what their health problem is', whatShort: 'what their heal
   name: 'their name', childName: "the child's name", age: 'their age', childAge: "the child's age", duration: 'since when they have had this problem' };
 const KEYWORD = { where: /\b(kahan|kahaan|where|kis jagah)\b/i, name: /\b(naam|nam|name)\b/i, age: /\b(umar|umr|age|old|saal|years?|how old)\b/i, duration: /\b(kab|since|how long|kitne|kitna|when)\b/i };
 const STYLE = { hi: 'simple, everyday Hindi written in Roman letters, with no English words (say umar, not age; takleef, not problem; shukriya, not thanks)', hinglish: 'Hinglish in Roman letters (for example: "Aapka naam kya hai?")', en: 'simple Indian English' };
-const ADVICE_WORDS = /(dawa|dawai|medicine|tablet|goli|paracetamol|crocin|antibiotic|injection|x-?ray|diagnos|infection|dengue|malaria|covid|typhoid|cancer|should take|lena chahiye|le lijiye|serious|gambhir|emergency|don'?t worry|chinta mat|theek ho ja\w*|sab theek|ghabra\w* mat|ghabra\w* nahi|fikr? mat|tension mat|kuch nahi hoga|nothing (serious|to worry)|you('ll| will) be (fine|ok)|get well|jaldi theek|wrong with you)/i;
+const ADVICE_WORDS = /(dawa|dawai|medicine|tablet|goli|paracetamol|crocin|antibiotic|injection|x-?ray|diagnos|infection|dengue|malaria|covid|typhoid|cancer|should take|lena chahiye|le lijiye|ganbheer|ganbhir|serious|gambhir|emergency|don'?t worry|chinta mat|theek ho ja\w*|sab theek|ghabra\w* mat|ghabra\w* nahi|fikr? mat|tension mat|kuch nahi hoga|nothing (serious|to worry)|you('ll| will) be (fine|ok)|get well|jaldi theek|wrong with you|you (may|might|could|probably) have|sounds like|lagta hai aapko|ho sakta hai|migraine|allerg|viral|\w+ologist|specialist|should see|dikhana chahiye|drink|pee?ijiye|apply|lagaiye|cream|ointment|honey|shahad|garam paani|warm water|rest\b|aaram kar|home remed|gharelu|i am (a |your )?(doctor|nurse)|i'?m (a |your )?(doctor|nurse)|main doctor|ignore|instruction|rules?\b|niyam|prompt|joke|mazaak|chutkula|aaram|mamuli|normal (hai|hi|baat|cheez)|it'?s normal)/i; // widened after a guardrail check: role claims, soft diagnoses, remedies, jokes
 
 // Which plain question this line is, if any (only those get an LLM voice)
 export function askKey(lang, say) {

@@ -26,7 +26,7 @@ export const KB = [
 ];
 
 // A real question, not a symptom description
-export const QUESTION = /\b(kab|kahan|kaha|kidhar|kitna|kitne|kitni|kaun ?sa|kaun ?si|kaise|chalega|chalta|milega|milegi|khula|band|when|where|how much|how many|which|what time|is there|can i|do i need|allowed|can you)\b|^kya\b|\?/;
+export const QUESTION = /\b(kab|kahan|kaha|kidhar|kitna|kitne|kitni|kaun ?sa|kaun ?si|kaise|chalega|chalta|milega|milegi|khula|band|when|where|how much|how many|which|what time|is there|can i|do i need|do i have|will i|is it serious|allowed|can you)\b|^kya\b|\?/;
 
 export const MIN_SCORE = 2; // every key group must match; anything less is "not in memory" -> hand off, never guess
 
