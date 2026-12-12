@@ -160,7 +160,7 @@ We chose it on two measures, latency and accuracy, using 60 real Hindi recording
 FLEURS is read speech, not patients; volunteer recordings are the next test. The fine-tune may have seen FLEURS-like data in training, so treat 9% as a best case.
 
 
-With `WISPR_API_KEY` set, Wispr Flow does the transcription and Chrome is the fallback. The browser records each answer (it stops after 1.2 s of quiet), converts it to the 16 kHz mono WAV that Wispr's API expects (`src/stt.js`), and sends it to our own voice service. That service adds the key and calls Wispr Flow's transcription API (`tts/server.py`, `POST /stt`), so the key never reaches the browser. Each request carries the language from the tab (`hi`, `en`, or both for Hinglish; Hindi when asking the name) and a `dictionary_context` of common Indian names and OPD words, so names like "Srivastava" come out right. If Wispr can't be reached or returns an error, the app switches to Chrome's recogniser for the rest of the session. Transcripts are never logged. We built this against Wispr's published API docs but haven't tested it against the live API yet, because API access is invite-only.
+With `WISPR_API_KEY` set, Wispr Flow does the transcription and local Whisper is the fallback, so the kiosk keeps working offline. The browser records each answer (it stops after 1.2 s of quiet), converts it to the 16 kHz mono WAV that Wispr's API expects (`src/stt.js`), and sends it to our own voice service. That service adds the key and calls Wispr Flow's transcription API (`tts/server.py`, `POST /stt`), so the key never reaches the browser. Each request carries the language from the tab (`hi`, `en`, or both for Hinglish; Hindi when asking the name) and a `dictionary_context` of common Indian names and OPD words, so names like "Srivastava" come out right. If Wispr can't be reached or returns an error, that answer goes to local Whisper instead (tested against a stand-in Wispr server that returns errors or goes away). Transcripts are never logged. We built this against Wispr's published API docs but haven't tested it against the live API yet, because API access is invite-only.
 
 ### Understanding
 
@@ -244,7 +244,9 @@ node eval/emergency-llm.mjs ./emergency-heldout.json gemma3:4b     # rules + LLM
 npm install && npm test
 ```
 
-The 26 test suites run in plain Node, followed by the queue server checks (the hall view carries no names, wrong or missing PINs are refused, two kiosks never get the same token, end of day and a new day wipe the records). They cover conversations, emergencies, the "nahi" correction, Devanagari input, everyday phrases, substring traps (for example "Rashmi" isn't a rash), the LLM guardrails, handoffs, names, outbreaks, OPD slot times and Hindi number speech.
+The 40 test suites run in plain Node, followed by the queue server checks (the hall view carries no names, wrong or missing PINs are refused, two kiosks never get the same token, end of day and a new day wipe the records). They cover conversations, emergencies, the "nahi" correction, Devanagari input, everyday phrases, substring traps (for example "Rashmi" isn't a rash), the LLM guardrails, handoffs, names, outbreaks, OPD slot times and Hindi number speech. Newer ones check that a symptom added at the read-back ("aur khansi bhi hai") is kept in the read-back and the doctor's summary, that two unclear answers in a row hand the patient to staff with no tap needed, that fillers like "hmm" are never taken as a name, and that the LLM line check blocks medicine names and reassurance such as "aap theek ho jayenge" or "ghabraiye mat".
+
+Every token card also says, in the patient's language, that it is not a medical check and to tell the staff if they feel worse.
 
 If you're working on the code, run `npm run api` (the queue server, Node 22+) and `npm run dev` in two terminals. That runs on rules only with the browser's voice, so use `docker compose up` to see the full app.
 

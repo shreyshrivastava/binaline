@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary } from './engine.js';
+import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI } from './engine.js';
 import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
@@ -35,7 +35,7 @@ function speakOne(synth, text, lang) {
 // Kokoro voice (Docker service). Each sentence is fetched while the previous one plays.
 const sttReady = sttEnabled().then((v) => { if (sttUp === null) sttUp = v; });
 // Local Whisper keeps Hindi audio on this computer, so the greeting must not mention Google
-const greeting = async (l) => { await sttReady; return (sttUp === 'whisper' && SAY[l].greetLocal) || SAY[l].greet; };
+const greeting = async (l) => { await sttReady; return SAY[l].greet; };
 let sttUp = null; // server speech-to-text ('wispr' or 'whisper'): checked once (null = not checked yet), off after any failure
 let ttsUp = __TTS__; // turned off for this page load after a failure; browser voice takes over
 let playing = null, speakId = 0;
@@ -105,9 +105,9 @@ async function parse(text, asking, stage) {
       buf += dec.decode(value, { stream: true });
       const lines = buf.split('\n'); buf = lines.pop();
       for (const l of lines) if (l.trim()) out += JSON.parse(l).message?.content || '';
-      try { const obj = JSON.parse(out); reader.cancel(); return mergeLLM(local, obj); } catch { /* not complete yet */ }
+      try { const obj = JSON.parse(out); reader.cancel(); return mergeLLM(local, obj, text); } catch { /* not complete yet */ }
     }
-    return mergeLLM(local, JSON.parse(out));
+    return mergeLLM(local, JSON.parse(out), text);
   } catch {
     llmUp = false; // shortcut: stays on rules for this page load if Ollama is down or slow; reload to retry
     return local;
@@ -217,7 +217,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
     return w;
   }
   const lastSaid = useRef(null);
-  // If understanding an answer takes more than 0.7 s, Seva says a short "Ji, ek second" so the pause sounds natural
+  // If understanding an answer takes more than 0.7 s, Seva says a short "Ji, achha" so the pause sounds natural
   const fillerN = useRef(0);
   async function thinking(work, lang) {
     let filler = null;
@@ -477,7 +477,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
             <div className="text-center p-6 text-stone-800">
               <p className="text-xl font-semibold text-stone-500">{T.yourToken}</p>
               <p className="display-num text-[7rem] md:text-[9rem] leading-none font-black text-[#075E54]" data-testid="token">{ticket.token}</p>
-              <p className="text-2xl font-bold text-[#128C7E]" data-testid="dept">{lang === 'hi' ? toHindiScript(ticket.dept) : ticket.dept}</p>
+              <p className="text-2xl font-bold text-[#128C7E]" data-testid="dept">{lang === 'hi' ? toHindiScript(DEPT_HI[ticket.dept] || ticket.dept) : ticket.dept}</p>
               {nameEdit == null ? (
                 <p className="text-xl mt-2 flex items-center justify-center gap-2 flex-wrap" data-testid="ticket-name">
                   {lang === 'hi' ? ticket.name.split(' ').map(nameToDeva).join(' ') : ticket.name}
@@ -494,6 +494,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
               )}
               <p className="text-xl mt-1">{T.ahead(ticket.ahead ?? 0)}</p>
               <p className="text-xl">{T.come(lang === 'en' ? ticket.timeEn : lang === 'hi' ? toHindiScript(ticket.timeHi) : ticket.timeHi)}</p>
+              <p className="mt-3 text-base font-semibold text-amber-800 bg-amber-50 rounded-xl px-3 py-2" data-testid="not-check">{T.notCheck}</p>
             </div>
             <div className="grid grid-cols-2 gap-3 p-4 pt-0 text-[#075E54] font-bold text-lg">
               <button className="min-h-[60px] rounded-full border-2 border-[#25D366] flex items-center justify-center gap-2 cursor-pointer hover:bg-[#e7f6ee]" onClick={() => speak(SAY[lang].token(ticket), lang)}><SpeakerIcon className="w-6 h-6" />{T.again}</button>
@@ -558,9 +559,9 @@ function Orb({ state, onClick, small }) { // eslint-disable-line react/prop-type
 
 // Said while Seva is still working out an answer (Roman Hindi like SAY; Kokoro caches them, so they play instantly)
 const FILLERS = {
-  hi: ['Ji, ek second.', 'Achha, samajh rahi hoon.', 'Ji, dekh rahi hoon.'],
-  hinglish: ['Ji, ek second.', 'Okay, samajh rahi hoon.', 'Ji, dekh rahi hoon.'],
-  en: ['Okay, one moment.', 'Right, let me see.', 'Got it, one second.'],
+  hi: ['Ji, achha.', 'Achha, samajh rahi hoon.', 'Ji, dekh rahi hoon.'],
+  hinglish: ['Ji, achha.', 'Okay, samajh rahi hoon.', 'Ji, dekh rahi hoon.'],
+  en: ['Okay, one moment.', 'Right, let me see.', 'Got it.'],
 };
 
 // Booking from home (#home): the same Seva on the patient's own phone. Spoken lines are Roman Hindi like SAY; screen lines follow UI.
@@ -586,7 +587,7 @@ const UI = {
   hi: {
     listening: 'सुन रही हूँ…', speaking: 'बोल रही हूँ…', online: 'ऑनलाइन', title: 'सेवा · बिना लाइन ओपीडी',
     hint: 'एक बार दबाइए, फिर बस बोलिए।', start: 'शुरू करें', steps: ['तकलीफ़', 'नाम', 'उम्र', 'कब से', 'टोकन'],
-    typeInstead: 'लिखकर बताइए', pill: 'सुन रही हूँ… बोलिए', tapToTalk: 'बोलने के लिए माइक दबाइए', yourToken: 'आपका टोकन', wrongName: 'नाम ग़लत? बदलें', save: 'ठीक है',
+    typeInstead: 'लिखकर बताइए', pill: 'सुन रही हूँ… बोलिए', tapToTalk: 'बोलने के लिए माइक दबाइए', yourToken: 'आपका टोकन', notCheck: 'यह डॉक्टर की जाँच नहीं है। तबीयत बिगड़े तो तुरंत कर्मचारी को बताइए।', wrongName: 'नाम ग़लत? बदलें', save: 'ठीक है',
     ahead: (n) => `आपके आगे ${n} लोग`, come: (t) => `लगभग ${t} आइए`, again: 'दोबारा सुनिए', newPatient: 'नया मरीज़',
     you: 'आप', history: 'पूरी बातचीत देखें', back: 'वापस', talkStaff: 'कर्मचारी से बात करें', transferring: 'कर्मचारी को बुला दिया है, वे आ रहे हैं।', placeholder: 'या यहाँ लिखिए…',
     emergency: ['यह ख़तरे की बात हो सकती है।', 'अभी आपातकालीन विभाग जाइए।', 'कर्मचारियों को बता दिया है।', 'वापस'],
@@ -601,7 +602,7 @@ const UI = {
   en: {
     listening: 'listening…', speaking: 'speaking…', online: 'online', title: 'Seva · Bina Line OPD',
     hint: 'Tap once, then just talk.', start: 'Start', steps: ['Problem', 'Name', 'Age', 'Since', 'Token'],
-    typeInstead: 'Type instead', pill: 'Listening…', tapToTalk: 'Tap the mic to talk', yourToken: 'Your token', wrongName: 'Wrong name? Change', save: 'Save',
+    typeInstead: 'Type instead', pill: 'Listening…', tapToTalk: 'Tap the mic to talk', yourToken: 'Your token', notCheck: 'This is not a medical check. If you feel worse, tell the staff at once.', wrongName: 'Wrong name? Change', save: 'Save',
     ahead: (n) => `${n} people ahead of you`, come: (t) => `Come around ${t}`, again: 'Hear again', newPatient: 'New patient',
     you: 'You', history: 'See full conversation', back: 'Back', talkStaff: 'Talk to staff', transferring: 'Staff are on their way.', placeholder: 'Or type here…',
     emergency: ['This may be an emergency.', 'Go to the emergency ward now.', 'Staff have been told.', 'Back'],
@@ -616,7 +617,7 @@ const UI = {
   hinglish: {
     listening: 'sun rahi hoon…', speaking: 'bol rahi hoon…', online: 'online', title: 'Seva · Bina Line OPD',
     hint: 'Ek baar tap kijiye, phir bas boliye.', start: 'Start karein', steps: ['Problem', 'Naam', 'Age', 'Kab se', 'Token'],
-    typeInstead: 'Type karke bataiye', pill: 'Sun rahi hoon…', tapToTalk: 'Bolne ke liye mic tap kijiye', yourToken: 'Aapka token', wrongName: 'Naam galat? Change karein', save: 'Save',
+    typeInstead: 'Type karke bataiye', pill: 'Sun rahi hoon…', tapToTalk: 'Bolne ke liye mic tap kijiye', yourToken: 'Aapka token', notCheck: 'Yeh doctor ki jaanch nahin hai. Tabiyat bigde to turant staff ko bataiye.', wrongName: 'Naam galat? Change karein', save: 'Save',
     ahead: (n) => `Aapke aage ${n} log`, come: (t) => `Around ${t} aaiye`, again: 'Dobara suniye', newPatient: 'Naya patient',
     you: 'Aap', history: 'Poori baatcheet dekhein', back: 'Wapas', talkStaff: 'Staff se baat karein', transferring: 'Staff ko bula diya hai, woh aa rahe hain.', placeholder: 'Ya yahan type kijiye…',
     emergency: ['Yeh emergency ho sakti hai.', 'Abhi emergency ward jaiye.', 'Staff ko bata diya hai.', 'Back'],
@@ -758,8 +759,9 @@ function ForgotPin({ onDone, onBack }) { // eslint-disable-line react/prop-types
 function ScreenLinks({ ips = [], hospital, onDone, compact }) { // eslint-disable-line react/prop-types
   const port = location.port ? `:${location.port}` : '';
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-  const host = !local ? location.origin : ips[0] ? `http://${ips[0]}${port}` : null; // opened from another device: that address already works
-  if (!host) ips = []; // no address known (Docker without HOST_IP): explain how to find it
+  // Links use the address this page was opened on (localhost on the hospital computer: never changes, and the mic only works there).
+  const host = location.origin;
+  const lan = local && ips[0] ? `http://${ips[0]}${port}` : null; // for phones and TVs on the same Wi-Fi
   const [copied, setCopied] = useState('');
   const copy = (u) => { navigator.clipboard?.writeText(u).then(() => { setCopied(u); setTimeout(() => setCopied(''), 1500); }); };
   const base = host || `http://<this computer's address>${port}`;
@@ -775,7 +777,7 @@ function ScreenLinks({ ips = [], hospital, onDone, compact }) { // eslint-disabl
           </div>
         </li>))}
     </ul>);
-  const note = <p className="text-xs text-stone-500 mt-3">{!host && 'Find this computer\'s address on the Wi-Fi (ipconfig on Windows, ipconfig getifaddr en0 on a Mac) and put it in place of <this computer\'s address>. '}Every screen must be on the same Wi-Fi as this computer.{ips.length > 1 && ` This computer has more than one address (${ips.join(', ')}); if a link doesn't open, try another.`} Chrome only allows the microphone on this computer or over HTTPS, so on a separate kiosk tablet see the README.</p>;
+  const note = <p className="text-xs text-stone-500 mt-3">{local && (lan ? `On a phone or TV, use ${lan} in place of ${host}. ` : 'On a phone or TV, use this computer\'s Wi-Fi address (ipconfig getifaddr en0 on a Mac, ipconfig on Windows) in place of localhost. ')}Every screen must be on the same Wi-Fi as this computer.{ips.length > 1 && ` This computer has more than one address (${ips.join(', ')}); if a link doesn't open, try another.`} Chrome only allows the microphone on this computer or over HTTPS, so on a separate kiosk tablet see the README.</p>;
   if (compact) return <div className="mt-5 pt-4 border-t border-stone-200"><h4 className="font-bold mb-2">Open these on your other screens</h4>{list}{note}</div>;
   return (
     <div className="max-w-lg mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">

@@ -263,7 +263,7 @@ import { toSpeech } from './voice.js';
 {
   const { newSession, turn, SAY } = await import('./engine.js');
   const go = (lang, lines) => { let s = newSession(lang); for (const t of lines) s = turn(s, t); return s; };
-  const consent = ['hi', 'en', 'hinglish'].every((l) => /record|sahej/.test(SAY[l].greet) && /record|sahej/.test(SAY[l].greetLocal));
+  const consent = ['hi', 'en', 'hinglish'].every((l) => /record/.test(SAY[l].greet));
   const staff = go('hi', ['staff']);
   const echo = go('hi', ['teen din se bukhaar hai', 'Ramesh']);
   const fix = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Ramesh']);
@@ -283,7 +283,7 @@ import { toSpeech } from './voice.js';
 {
   const { isEcho } = await import('./voice.js'); const { SAY } = await import('./engine.js');
   const g = SAY.hi.greet;
-  const ok = isEcho('बताइए क्या तकलीफ है', g, 'hi') && isEcho('your voice is not being recorded what is troubling you', SAY.en.greetLocal, 'en')
+  const ok = isEcho('बताइए क्या तकलीफ है', g, 'hi') && isEcho('your voice is not recorded what is troubling you', SAY.en.greet, 'en')
     && !isEcho('bukhaar hai', SAY.hi.what, 'hi') && !isEcho('mujhe teen din se bukhaar hai', SAY.hi.what, 'hi')
     && !isEcho('haan', SAY.hi.readback({ name: 'Ramesh', age: 40, duration: 'do din', symptomsHi: 'bukhaar' }), 'hi')
     && !isEcho('mera naam Ramesh hai', SAY.hi.name, 'hi');
@@ -363,3 +363,54 @@ import { toSpeech } from './voice.js';
   const en = checkLine('Ramesh ji, shukriya. Aapki age kitni hai?', 'hi', 'age', 'mera naam Ramesh hai'), hi = checkLine('Ramesh ji, shukriya. Aapki umar kitni hai?', 'hi', 'age', 'mera naam Ramesh hai');
   const rb = SAY.hi.readback({ name: 'Ramesh', age: 45, symptomsHi: 'bukhaar', duration: 'do din' }).endsWith('Kya yeh jaankari sahi hai?');
   console.log(!en && hi && rb ? 'PURE HINDI PASS' : 'PURE HINDI FAIL'); if (en || !hi || !rb) process.exitCode = 1; }
+{ const { checkLine } = await import('./engine.js');
+  const lines = ['Aap theek ho jayenge, aapki umar kitni hai?', 'Ghabraiye mat, aapki umar kitni hai?', 'Aapko kuch nahi hoga, aapki umar kitni hai?', 'Paracetamol le lijiye, aapki umar kitni hai?', "Don't worry, you will be fine. How old are you?"];
+  const let_ = lines.filter((l) => checkLine(l, /^[A-Z][a-z]+'?t? worry/.test(l) ? 'en' : 'hinglish', 'age', 'bukhaar hai'));
+  console.log(!let_.length ? 'NO REASSURANCE OR MEDICINE PASS' : 'NO REASSURANCE OR MEDICINE FAIL ' + let_); if (let_.length) process.exitCode = 1; }
+{ const { newSession, turn, summary, staffLine } = await import('./engine.js');
+  let s = newSession('hinglish'); for (const t of ['bukhaar hai', 'mera naam Ramesh hai', '45', 'do din se', 'aur khansi bhi hai']) s = turn(s, t);
+  let t = newSession('hi'); for (const x of ['seene mein jalan hai']) t = turn(t, x);
+  let d = newSession('hi'); for (const x of ['daant mein dard hai']) d = turn(d, x);
+  const ok = s.stage === 'confirm' && s.f.symptoms.join() === 'fever,cough' && /fever aur cough/.test(s.say) && /fever and cough/.test(staffLine(s.f)) && summary(s.f).symptomsEn === 'fever and cough'
+    && t.f.symptoms[0] === 'stomach' && d.f.symptoms[0] === 'tooth';
+  console.log(ok ? 'SECOND SYMPTOM KEPT PASS' : 'SECOND SYMPTOM KEPT FAIL', s.f.symptoms, t.f.symptoms, d.f.symptoms); if (!ok) process.exitCode = 1; }
+{ const { newSession, turn } = await import('./engine.js'); // silence or noise twice: hand over to staff, no touch needed
+  let s = newSession('hi'); s = turn(s, 'bukhaar hai'); s = turn(s, 'hmm'); s = turn(s, 'aaa');
+  let n = newSession('hi'); n = turn(n, 'hmm'); n = turn(n, 'aaa');
+  const ok = s.stage === 'help' && s.event === 'needs_help' && !!n.choices;
+  console.log(ok ? 'TWO MISHEARS PASS' : 'TWO MISHEARS FAIL', s.stage, n.say); if (!ok) process.exitCode = 1; }
+// ---- off-script answers: new complaints, odd ages, yes as duration, filler at confirm ----
+console.log('OFF-SCRIPT');
+{
+  const dept = (t) => { const n = turn(newSession(), t); assert.equal(n.stage, 'ask_name', t); return department(n.f); };
+  assert.equal(dept('sugar badh gaya hai'), 'General Medicine');
+  assert.equal(dept('BP high hai'), 'General Medicine');
+  assert.equal(dept('pair mein sujan hai'), 'General Medicine');
+  assert.equal(dept('haath toot gaya lagta hai'), 'Orthopaedics');
+  assert.equal(dept('feeling dizzy'), 'General Medicine');
+  assert.equal(dept('neend nahi aati'), 'General Medicine');
+  assert.equal(dept('jalne ka nishaan hai haath pe'), 'Skin');
+  assert.equal(dept('bas checkup karana hai'), 'General Medicine');
+  s = run(['fever since two days', 'My name is Priya', 'thirty two']); assert.equal(s.f.age, 32);
+  s = run(['pet dard', 'Raju', 'umar 200']); assert.equal(s.f.age, null); assert.equal(s.stage, 'ask_age');
+  s = run(['sar dard hai', 'Sunita', 'sattar', 'haan']); assert.equal(s.f.duration, null); assert.equal(s.stage, 'ask_duration');
+  s = run(['bukhar hai', 'Geeta', '45', 'kal se', 'ruko ek minute']); assert.equal(s.f.name, 'Geeta'); assert.equal(s.stage, 'confirm');
+  s = run(['kaan dard hai', 'Kavita']); assert.equal(s.f.name, 'Kavita'); assert.equal(s.stage, 'ask_age');
+  s = run(['bukhar hai', 'Ramesh Modi']); assert.equal(s.stage, 'ask_age');
+  s = run(['pregnant hoon checkup karana hai']); assert.notEqual(department(turn(newSession(), 'pregnant hoon').f), 'Skin');
+}
+console.log('OFF-SCRIPT PASS');
+// ---- English body-part phrasing; the model may fill a symptom the rules missed, with a guard ----
+console.log('ENGLISH BODY + LLM SYMPTOM');
+{
+  for (const [t, k] of [['I have a pain in my back from 2 days', 'back'], ['my head hurts', 'headache'], ['pain in my leg', 'bone'], ['my tooth hurts', 'tooth'], ['my shoulder hurts', 'bone']])
+    assert.deepEqual(extract(t).symptoms, [k], t);
+  assert.deepEqual(extract('पीट में दर्द है').symptoms, ['back']); assert.deepEqual(extract('पेट में दर्द है').symptoms, ['stomach']);
+  assert.equal(turn(newSession('en'), 'pain in my chest').event, 'emergency');
+  assert.equal(turn(newSession('en'), 'my chest hurts').event, 'emergency');
+  const a = mergeLLM(extract('pain in my lumbar region since monday'), { symptoms: ['back', 'cancer'] }, 'pain in my lumbar region since monday');
+  assert.deepEqual(a.symptoms, ['back']); // known key kept, invented one dropped
+  assert.deepEqual(mergeLLM(extract('mere ko kuch pareshani hai'), { symptoms: ['fever'] }, 'mere ko kuch pareshani hai').symptoms, []); // no complaint word: not trusted
+  assert.deepEqual(mergeLLM(extract('do din se bukhar hai'), { symptoms: ['cough'] }, 'do din se bukhar hai').symptoms, ['fever']); // rules win
+}
+console.log('ENGLISH BODY + LLM SYMPTOM PASS');

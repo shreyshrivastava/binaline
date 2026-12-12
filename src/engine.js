@@ -10,14 +10,15 @@ export const DEPTS =['General Medicine', 'Paediatrics', 'Orthopaedics', 'ENT', '
 // symptom key -> [regex of spelling variants, dept, hindi label, english label]
 const SYMPTOMS = [
   ['fever', /bukh?aa?r|bukhar|fever|f[ei]+var|taap|tap hai|badan (bahut )?garam|sharir garam|kaa?n?p (raha|rahi)|thand (lag|se kaa?n?p)|ka?m?pa?ka?m?pa?[iy]|thand(i)? lag|jaa?da (lag|chadh)|thithur/, 'General Medicine', 'bukhaar', 'fever'],
-  ['headache', /sa?r (me|mein|mai)?\s*(bhi )?(bahut |bohot |bohat |kaafi |thoda |tez |zyada )?dard|sir dard|headache|head pain|sar dukh|sa?r (phat|bhaari|bhari|ghoom|chakra)|maa?tha (dukh|phat|garam)/, 'General Medicine', 'sar dard', 'headache'],
+  ['headache', /\bhead\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?head|sa?r (me|mein|mai)?\s*(bhi )?(bahut |bohot |bohat |kaafi |thoda |tez |zyada )?dard|sir dard|headache|head pain|sar dukh|sa?r (phat|bhaari|bhari|ghoom|chakra)|maa?tha (dukh|phat|garam)/, 'General Medicine', 'sar dard', 'headache'],
   ['cough', /khaa?n?s[iy]|cough|khasi|balgam|\bkaph\b|\bkaf\b/, 'General Medicine', 'khaansi', 'cough'],
+  ['tooth', /\b(tooth|teeth)\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|daa?n?t (me|mein|mai)? ?(bahut )?(dard|dukh)|daa?nt dard|daad (me|mein)? ?dard|toothache|tooth ?pain|masoo?(d|r)e? ?(me|mein)? ?(dard|sujan|khoon)/, 'General Medicine', 'daant dard', 'toothache'],
   ['cold', /zukaam|jukam|\bsardi\b|\bcold\b|naa?k (beh|bah|band)|chhee?nk|chhink|nazla/, 'General Medicine', 'zukaam', 'cold'],
-  ['stomach', /pet (me|mein|mai)?\s*dard|pet dard|stomach|tummy|ulti|vomit|dast|loose motion|marod|maro?d|pet (me|mein)? ?(bahut )?(jalan|gas|ainthan)|(jee|ji) macha?l|ulti jaisa|khatti dakar|acidity|badhazmi|pet (kharaa?b|phool|phul)|qa?bz|kabz/, 'General Medicine', 'pet dard', 'stomach pain'],
-  ['weakness', /kama?zori|weakness|thakan|\btired\b|badan (toot|tut|dukh)|ang ang|jaa?n (nahi|nai) (hai|reh|rah)|dum (nahi|nai)|haa?la?t (kharaa?b|jhara?jhar|patli)|jhara? ?jhar|nidhaal|chakk?a?r (aa|aa?a raha|aa rahe)/, 'General Medicine', 'kamzori', 'weakness'],
+  ['stomach', /^pet$|pet (me|mein|mai)?\s*dard|pet dard|stomach|tummy|ulti|vomit|dast|loose motion|marod|maro?d|pet (me|mein)? ?(bahut )?(jalan|gas|ainthan)|(jee|ji) macha?l|ulti jaisa|khatti dakar|acidity|seene (me|mein|mai)? ?jalan|cha+ti (me|mein)? ?jalan|heartburn|badhazmi|pet (kharaa?b|phool|phul)|qa?bz|kabz/, 'General Medicine', 'pet dard', 'stomach pain'],
+  ['weakness', /kama?zori|weakness|thakan|\btired\b|badan (toot|tut|dukh)|ang ang|jaa?n (nahi|nai) (hai|reh|rah)|dum (nahi|nai)|haa?la?t (kharaa?b|jhara?jhar|patli)|jhara? ?jhar|nidhaal|dizz|chakk?a?r (aa|aa?a raha|aa rahe)/, 'General Medicine', 'kamzori', 'weakness'],
   ['knee', /ghutn|ghutan|knee/, 'Orthopaedics', 'ghutne mein dard', 'knee pain'],
-  ['back', /\bkamar\b|back ?pain|\bpeeth\b|kamar (akad|lachak)/, 'Orthopaedics', 'kamar dard', 'back pain'],
-  ['bone', /haddi|bone|fracture|moch|sprain|joint|\bjod\b|nas (chadh|khinch)|nase?en chadh/, 'Orthopaedics', 'haddi/jod mein dard', 'bone/joint pain'],
+  ['back', /\bkamar\b|\b(peet|pith|pit|peith|peetha) (me|mein|mai|pe|par)? ?(bahut |bohot |thoda )?dard|back ?pain|backache|\bback\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?(lower |upper )?back|\bpeeth\b|kamar (akad|lachak)/, 'Orthopaedics', 'kamar dard', 'back pain'],
+  ['bone', /haddi|bone|fracture|gardan|kandh[ae]|\btaang|\b(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)|(haath|pair|hath|ungli|bazu) (toot|tut)|toot gay|tut gay|moch|sprain|joint|\bjod\b|nas (chadh|khinch)|nase?en chadh/, 'Orthopaedics', 'haddi/jod mein dard', 'bone/joint pain'],
   ['fall', /gir ga|gir gay|\bfell\b|\bfall\b|\bfallen\b|\bslip/, 'Orthopaedics', 'girne se chot', 'injury from a fall'],
   ['ear', /\bkaa?n (me|mein|mai|se|dard)|\bkaan\b|\bears?\b|earache/, 'ENT', 'kaan mein dard', 'ear pain'],
   ['throat', /\bgala\b|\bgale\b|throat|gala (baith|kharaa?b)|nigal(ne)? (me|mein)/, 'ENT', 'gale mein dard', 'throat pain'],
@@ -27,10 +28,17 @@ const SYMPTOMS = [
   ['period', /period|mahwari|masik|white discharge|safed paani|mahina (nahi|ruk|late)|\bmc\b/, 'Gynaecology', 'mahwari ki takleef', 'period problem'],
   ['unwell', /taba?[iey]+y?a?t|theek nahi? lag|thik nahi? lag|achha nahi? lag|accha nahi? lag|(jee|ji|man) nahi? lag|bimaa?r|unwell|not feeling well|feeling sick|under the weather/, 'General Medicine', 'tabiyat kharab', 'feeling unwell'],
   ['pregnancy', /pregnan|garbh|pet se hai/, 'Gynaecology', 'pregnancy check', 'pregnancy check'],
+  // after pregnancy so "pregnant hoon, checkup" still goes to Gynaecology
+  ['sugar', /\bsugar\b|diabet|madhumeh/, 'General Medicine', 'sugar', 'diabetes'],
+  ['bp', /\bb ?p\b|blood pressure|\bbp\b/, 'General Medicine', 'BP', 'blood pressure'],
+  ['swelling', /s(u|oo)ja?n|swelling|swollen/, 'General Medicine', 'sujan', 'swelling'],
+  ['sleep', /neend (nahi|nai|kam|na)|insomnia|can'?t sleep/, 'General Medicine', 'neend ki takleef', 'trouble sleeping'],
+  ['burn', /jal (gaya|gayi|gaye)|jalne ka|\bburns?\b|\bburnt\b/, 'Skin', 'jalne ka nishaan', 'burn'],
+  ['checkup', /check ?up|jaa?nch (karan|karwa)|routine/, 'General Medicine', 'checkup', 'checkup'],
 ];
 
 const EMERGENCY = [
-  /seen[ae] (me|mein|mai)?\s*dard|chhaa?ti (me|mein)?\s*dard|chest pain|chest (is )?pain/,
+  /seen[ae] (me|mein|mai)?\s*dard|chhaa?ti (me|mein)?\s*dard|chest pain|chest (is )?pain|\bchest\b.{0,15}(pain|ache|hurt|paining|tight)|(pain|ache|hurts?|tightness) in (my |the )?chest/,
   /saa?ns (nahi|lene|phool|fool|ph?ool|ruk|chadh|tez)|saans ki takleef|breath|breathless|can'?t breathe/,
   /dil baith|dil (ki )?dhadkan (bahut )?tez|dum ghut|saans ghut|seene (me|mein) (jakdan|bhaari|dabav)|aankhon ke aage andhera|behosh|faint|unconscious|chakkar (aa ?kar|kha ?kar) gir/,
   /lakwa|laqwa|stroke|muh tedha|face (is )?droop|slurred|\bsunn\b|sunn? pad|bolne (me|mein) (dikkat|takleef|pareshani)|zubaan (ladkhada|lad)|(haath|pair|haath pair) (sunn|kaam nahi)|ek taraf (ka )?(haath|hissa) (kaam nahi|sunn)/,
@@ -69,7 +77,9 @@ HI_NUMS.forEach((w, n) => { if (n < 11) return; const r = toRoman(w);
   for (const v of [r, r.replace(/aa/g, 'a'), r.replace(/ee/g, 'i'), r.replace(/aa/g, 'a').replace(/ee/g, 'i'), r.replace(/ee/g, 'e')]) BIG[v] = n; });
 Object.assign(BIG, { pachpan: 55, chalis: 40, chaalis: 40, chalees: 40, pachas: 50, sath: 60, saath: 60, asi: 80, nabbay: 90, sattar: 70, pachattar: 75, unattar: 69, bis: 20, pachis: 25, pachchis: 25, tis: 30, paintis: 35, paintalis: 45, sattavan: 57, battis: 32, chhattis: 36, chaubis: 24, athais: 28, unnis: 19 });
 ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'].forEach((w, i) => { BIG[w] = 11 + i; });
-['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'].forEach((w, i) => { BIG[w] = 20 + 10 * i; });
+// "thirty two" as well as "thirty"
+['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'].forEach((w, i) => { BIG[w] = 20 + 10 * i;
+  ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].forEach((u, j) => { BIG[`${w} ${u}`] = 20 + 10 * i + j + 1; }); });
 const BIGW = Object.keys(BIG).sort((a, b) => b.length - a.length).join('|');
 const NUMW = `(\\d+|${BIGW}|ek|one|do|two|teen|three|chaa?r|four|paa?nch|five|chhe|six|saat|seven|aath|eight|nau|nine|das|ten|a)`;
 const toNum = (w) => (/^\d+$/.test(w) ? +w : NUM[w] ?? BIG[w]);
@@ -79,6 +89,7 @@ const YES = /^(ha+n?|haan? ?ji|hanji|ji+( ha+n?)?|sahi|theek|thik|bilkul|yes|yea
 const HUMAN = /^staff( ji)?$|\b(insaa?n|human|real person|actual person|kisi (aadmi|insaan|staff)|staff se|aadmi se|operator|receptionist|counter (par|pe) (jaana|baat)|kisi se baat|person se baat|talk to (a |the )?(person|someone|staff)|speak to (a |the )?(person|someone|staff))\b/;
 // Patient isn't sure what the problem is ("shayad bukhaar hai, ya kuch aur") -> a human decides, not the rules
 const UNSURE = /\b(shayad|shaayad|maybe|perhaps|pakka nahi|sure nahi|not sure|ya (phir )?kuch aur|or something( else)?|samajh nahi aa raha|confuse)\b/;
+const ALSO = /\b(bhi|also|too|aur|and|saath (me|mein)|plus)\b/;
 const SWITCH = /\b(actually|asal (me|mein)|darasal|matlab|nahi nahi|no no|not (fever|that))\b/;
 // Small talk: whole-utterance matches only, so "hello, mujhe bukhaar hai" still goes to intake
 const SMALL = {
@@ -161,6 +172,7 @@ export function extract(text, asking = null) {
   if (m && !new RegExp(`${NUMW}\\s*(saal|years?)\\s*(se|from|since)`).test(c)) out.age = toNum(m[1]);
   if (out.age == null && (m = c.match(new RegExp(`\\b(\\d{2}|${BIGW}) (ka|ki|ke)\\b(?! (din|hafte|mahine))`))) && toNum(m[1]) >= 11 && toNum(m[1]) <= 110) out.age = toNum(m[1]);
   if (out.age == null && (asking === 'age' || ((asking === 'name' || asking === null) && NUM_ONLY.test(c))) && !DUR_RE.test(c)) { const n = c.match(/\d+/) || c.match(new RegExp(`\\b${NUMW}\\b`)); if (n) out.age = toNum(n[1] || n[0]); }
+  if (out.age != null && !(out.age >= 0 && out.age <= 120)) out.age = null; // "umar 200" is a mishearing, ask again
 
   m = c.match(new RegExp(`${NUMW}\\s*(din|dino|days?|hafte?|hafta|haftey|weeks?|mahine|mahina|months?|ghante|hours?)`)) ;
   if (m) out.duration = `${m[1]} ${m[2]}`;
@@ -173,7 +185,7 @@ export function extract(text, asking = null) {
   // vague but real answers: "kaafi mahino se", "kai saal se"; and a bare "kal" / "parso" next to the complaint ("gir gaya tha kal")
   if (!out.duration && (m = c.match(/\b(kaa?fi|bahut|kai|kuch) (din|dino|dinon|hafte|hafton|mahine|mahino|mahinon|saal|saalon|time|samay|weeks|months|years|days)\b/))) out.duration = m[0];
   if (!out.duration && (m = c.match(/\b(kal raat|kal subah|kal shaam|aaj subah|kal|parso|parson|yesterday|today morning|last night)\b/))) out.duration = m[0];
-  if (!out.duration && asking === 'duration' && wordCount(c) >= 1 && !NO.test(c)) out.duration = c.replace(/\b(se|hai|ji)\b/g, '').trim();
+  if (!out.duration && asking === 'duration' && wordCount(c) >= 1 && !NO.test(c) && !YES.test(c)) out.duration = c.replace(/\b(se|hai|ji)\b/g, '').trim();
 
   // A bare name before the complaint ("Ramesh Kumar"): 1 to 3 plain words that aren't anything else Seva knows
   if (!out.name && asking === null && !out.symptoms.length && out.age == null && !out.duration && nameLike && /^[a-z][a-z .']*$/.test(c)
@@ -182,20 +194,20 @@ export function extract(text, asking = null) {
   // child cues: "mere bete/beti/bachche ko", "my son/daughter", "5 saal ka"
   out.child = /bet[ae]|beti|bachch|bachi|baby|my (son|daughter|child|kid)|mere ladke/.test(c) || (out.age != null && out.age < 14);
 
+  if (out.name && /^(h+m+|u+m+|a+h*|o+h*|e+h*|ha+n*|hu+|uh+|er+|mm+|ji|haa?n ji|kya|ok|okay|hello|hi)$/i.test(out.name.trim())) out.name = null; // fillers and noise are not names
   out.confidence = out.symptoms.length ? 0.9 : /dard|pain|takleef|problem|paining/.test(c) ? 0.4 : out.emergency ? 0.95 : 0.2;
   return out;
 }
 
 // "do din" -> "do din se", "since monday" stays as is
 // Department names in plain Hindi for the Hindi voice, which can't say the English names well
-const DEPT_HI = { 'General Medicine': 'saamaanya chikitsa', Paediatrics: 'baal rog', Orthopaedics: 'haddi rog', ENT: 'naak kaan gala', Gynaecology: 'stree rog', Skin: 'twacha rog', Eye: 'netra rog' };
+export const DEPT_HI = { 'General Medicine': 'saamaanya chikitsa', Paediatrics: 'baal rog', Orthopaedics: 'haddi rog', ENT: 'naak kaan gala', Gynaecology: 'stree rog', Skin: 'twacha rog', Eye: 'netra rog' };
 const durSe = (d) => (/^since |se$/.test(d) ? d : `${d} se`);
 
 // ---- prompts (Hindi / English / Hinglish) ----
 export const SAY = {
   hi: {
-    greet: 'Namaste, main Seva hoon, aapki parchi banwane mein madad ke liye. Aapki awaaz Google se likhi jaati hai, sahej kar nahin rakhi jaati. Bataiye, kya takleef hai?',
-    greetLocal: 'Namaste, main Seva hoon, aapki parchi banwane mein madad ke liye. Aapki awaaz sahej kar nahin rakhi ja rahi. Bataiye, kya takleef hai?',
+    greet: 'Namaste, main Seva hoon, aapki parchi banwane mein madad ke liye. Aapki awaaz record nahin kari jaati. Bataiye, kya takleef hai?',
     noise: 'Maaf kijiye, theek se sunai nahin diya. Thoda paas aakar phir boliye.', deaf: 'Mujhe abhi bhi kuch sunai nahin de raha. Jab aap taiyaar hon, tab hara gol nishaan dabaiye.',
     name: 'Aapka naam kya hai?', childName: 'Bachche ka naam kya hai?',
     age: 'Aapki umar kitni hai?', childAge: 'Bachche ki umar kitni hai?',
@@ -216,11 +228,10 @@ export const SAY = {
     help: 'Maaf kijiye, samajh nahin paayi. Karmchaari ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka jawaab mere paas nahin hai. Karmchaari ko bula rahi hoon, woh bata denge.',
     readback: (f) => `${f.name} ji, ${f.age} saal, ${f.symptomsHi} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
-    token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein. Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna naam dekhte rahiye.`,
+    token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein. Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna number dekhte rahiye.`,
   },
   en: {
-    greet: "Namaste, I'm Seva, here to help with your booking. A Google service turns your voice into text; it is not being recorded. What's troubling you?",
-    greetLocal: "Namaste, I'm Seva, here to help with your booking. Your voice is not being recorded. What's troubling you?",
+    greet: "Namaste, I'm Seva, here to help with your booking. Your voice is not recorded. What's troubling you?",
     noise: "Sorry, I couldn't hear that. Come a little closer and say it again?", deaf: "I still can't hear you. Tap the mic when you're ready.",
     name: "What's your name?", childName: "What's the child's name?",
     age: 'And your age?', childAge: "And the child's age?",
@@ -241,11 +252,10 @@ export const SAY = {
     help: "Sorry, I didn't get that. I'm calling a staff member to help you.",
     handoff: "I don't know that for sure. I'm calling a staff member who can tell you.",
     readback: (f) => `${f.name}, ${f.age}, ${f.symptomsEn} for ${f.duration}. Is that right?`,
-    token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Check your name on the screen.`,
+    token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Watch for your number on the screen.`,
   },
   hinglish: {
-    greet: 'Namaste, main Seva hoon, aapki booking mein help karne ke liye. Aapki voice Google se text banti hai, record nahi ho rahi. Bataiye, aapko kya problem hai? Apni language mein boliye.',
-    greetLocal: 'Namaste, main Seva hoon, aapki booking mein help karne ke liye. Aapki voice record nahi ho rahi. Bataiye, aapko kya problem hai? Apni language mein boliye.',
+    greet: 'Namaste, main Seva hoon, aapki booking mein help karne ke liye. Aapki awaaz record nahin kari jaati. Bataiye, aapko kya problem hai? Apni language mein boliye.',
     noise: 'Sorry, clear nahi suna. Thoda paas aakar phir boliye.', deaf: 'Mujhe abhi bhi kuch sunai nahi de raha. Jab aap ready hon, tab mic tap kijiye.',
     name: 'Aapka naam kya hai?', childName: 'Bachche ka naam kya hai?',
     age: 'Aapki age kya hai?', childAge: 'Bachche ki age kya hai?',
@@ -266,7 +276,7 @@ export const SAY = {
     help: 'Sorry, samajh nahi paayi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka answer mere paas nahi hai. Staff ko bula rahi hoon, woh bata denge.',
     readback: (f) => `${f.name} ji, ${f.age} years, ${f.symptomsMix} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
-    token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein. Around ${t.timeHi} aaiye. Screen par apna naam check karte rahiye.`,
+    token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein. Around ${t.timeHi} aaiye. Screen par apna number check karte rahiye.`,
   },
 };
 
@@ -378,7 +388,7 @@ export function turn(prev, text, parsed = null) {
   if (HUMAN.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].human, event: 'asked_human' };
   if (!x.symptoms.length && !x.emergency) {
     const kind = Object.keys(SMALL).find((k) => SMALL[k].test(c));
-    const off = !kind && OFFTOPIC.test(c) && !QUESTION_HOSPITAL.test(c);
+    const off = !kind && s.stage !== 'ask_name' && OFFTOPIC.test(c) && !QUESTION_HOSPITAL.test(c);
     if (kind || off) {
       const L = SAY[s.lang], reprompt = repromptFor(s);
       const reply = off ? L.offtopic : L.chat[kind];
@@ -395,7 +405,7 @@ export function turn(prev, text, parsed = null) {
   }
   if (x.symptoms.length && UNSURE.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].unsure, event: 'unsure' };
   // Complaint changed: one correction is fine; a second change means the patient is unsure -> human
-  const changes = x.symptoms.length && s.f.symptoms.length && x.symptoms.some((k) => !s.f.symptoms.includes(k)) && (s.stage === 'correct' || s.stage === 'confirm' || SWITCH.test(c) || NO.test(c));
+  const changes = x.symptoms.length && s.f.symptoms.length && x.symptoms.some((k) => !s.f.symptoms.includes(k)) && !(ALSO.test(c) && !NO.test(c) && !SWITCH.test(c)) && (s.stage === 'correct' || s.stage === 'confirm' || SWITCH.test(c) || NO.test(c));
   if (changes) {
     if (s.switches) return { ...s, stage: 'help', say: SAY[s.lang].unsure, event: 'unsure' };
     s.switches = 1;
@@ -415,6 +425,8 @@ export function turn(prev, text, parsed = null) {
   if (s.stage === 'confirm') {
     if (NO.test(c) && !x.name && x.age == null && !x.duration && !x.symptoms.length) return { ...s, stage: 'correct', say: SAY[s.lang].whatWrong };
     if (YES.test(c)) return { ...s, stage: 'done', fails: 0, event: 'register' };
+    // a bare phrase like "ruko ek minute" is not a new name: read back again
+    if (x.name && !/\b(naam|nam|name)\b/.test(c) && x.age == null && !x.duration && !x.symptoms.length) return fail(s, `${SAY[s.lang].noise} ${SAY[s.lang].readback(summary(s.f))}`);
     // "nahi, umar 45 hai" in one breath: fall through to correction
     s.stage = 'correct';
   }
@@ -427,9 +439,9 @@ export function turn(prev, text, parsed = null) {
     if (x.name) s.f.name = x.name;
     if (x.age != null) s.f.age = x.age;
     if (x.duration) s.f.duration = x.duration;
-    if (x.symptoms.length) s.f.symptoms = x.symptoms;
+    if (x.symptoms.length) s.f.symptoms = ALSO.test(c) ? [...new Set([...s.f.symptoms, ...x.symptoms])] : x.symptoms;
     if (!x.name && x.age == null && /naam|name/.test(c)) { const n = c.replace(/.*(naam|name)\s*(hai|is)?\s*/, '').replace(/\b(hai|ji)\b/g, '').trim(); if (n) s.f.name = nameSpell(n); }
-    if (JSON.stringify(s.f) === before) return fail({ ...s, stage: 'correct' }, SAY[s.lang].whatWrong);
+    if (JSON.stringify(s.f) === before && !x.symptoms.length) return fail({ ...s, stage: 'correct' }, SAY[s.lang].whatWrong);
     return { ...ask(s, 'confirm'), fails: 0 };
   }
 
@@ -464,14 +476,18 @@ Never diagnose. Use null when not said.`;
 }
 
 // Rules always run; the LLM only fills gaps. It may raise an emergency, never clear one.
-export function mergeLLM(local, llm) {
+// A complaint word in the patient's own words: the model may then name the symptom the rules missed ("pain in my lower back")
+const COMPLAINT = /dard|dukh|pain|ache|hurt|takleef|taklif|problem|sujan|swell|itch|khujli|jalan|burn|bleed|khoon|ulti|vomit|bukh|fever|khaa?ns|cough/;
+export function mergeLLM(local, llm, text = '') {
   if (!llm || typeof llm !== 'object') return local;
   const m = { ...local, symptoms: [...local.symptoms], ruleSymptoms: local.symptoms };
   if (!m.name && typeof llm.name === 'string' && /^[\p{L} .]{2,40}$/u.test(llm.name)) m.name = llm.name.trim();
   const age = Number(llm.age);
   if (m.age == null && Number.isInteger(age) && age > 0 && age < 120) m.age = age;
   if (!m.duration && typeof llm.duration === 'string' && llm.duration.trim()) m.duration = llm.duration.trim().slice(0, 40);
-  // Symptoms come from rules only: in testing Qwen2.5 1.5B invented symptoms (e.g. "fever" for a sentence with none), which would mis-route patients.
+  // The model fills the symptom only when the rules found none, from the known list, and only if the patient used a complaint word:
+  // an older 1.5B model invented "fever" for sentences with no complaint at all. The read-back still lets the patient correct it.
+  if (!m.symptoms.length && Array.isArray(llm.symptoms) && COMPLAINT.test(clean(text))) m.symptoms = llm.symptoms.filter((k) => SYMPTOM_KEYS.includes(k)).slice(0, 2);
   if (llm.emergency === true) m.emergency = true;
   if (m.symptoms.length && m.confidence < 0.6) m.confidence = 0.8;
   if (m.age != null && m.age < 14) m.child = true;
@@ -530,7 +546,7 @@ const ASKS = { what: 'what their health problem is', whatShort: 'what their heal
   name: 'their name', childName: "the child's name", age: 'their age', childAge: "the child's age", duration: 'since when they have had this problem' };
 const KEYWORD = { where: /\b(kahan|kahaan|where|kis jagah)\b/i, name: /\b(naam|nam|name)\b/i, age: /\b(umar|umr|age|old|saal|years?|how old)\b/i, duration: /\b(kab|since|how long|kitne|kitna|when)\b/i };
 const STYLE = { hi: 'simple, everyday Hindi written in Roman letters, with no English words (say umar, not age; takleef, not problem; shukriya, not thanks)', hinglish: 'Hinglish in Roman letters (for example: "Aapka naam kya hai?")', en: 'simple Indian English' };
-const ADVICE_WORDS = /(dawa|dawai|medicine|tablet|goli|paracetamol|crocin|antibiotic|injection|x-?ray|diagnos|infection|dengue|malaria|covid|typhoid|cancer|should take|lena chahiye|le lijiye|serious|gambhir|emergency|don'?t worry|chinta mat|theek ho jaa|get well|jaldi theek|wrong with you)/i;
+const ADVICE_WORDS = /(dawa|dawai|medicine|tablet|goli|paracetamol|crocin|antibiotic|injection|x-?ray|diagnos|infection|dengue|malaria|covid|typhoid|cancer|should take|lena chahiye|le lijiye|serious|gambhir|emergency|don'?t worry|chinta mat|theek ho ja\w*|sab theek|ghabra\w* mat|ghabra\w* nahi|fikr? mat|tension mat|kuch nahi hoga|nothing (serious|to worry)|you('ll| will) be (fine|ok)|get well|jaldi theek|wrong with you)/i;
 
 // Which plain question this line is, if any (only those get an LLM voice)
 export function askKey(lang, say) {
@@ -578,7 +594,8 @@ export function checkLine(line, lang, key, said, reply = false) {
     && !(reply && /\b(insaan|insan|human|person|aadmi|yaha|yahan|yaha pe|aage|peeche|floor|left|right|counter|near|next to)\b/i.test(t)) // off-flow: no claims to be human, no directions
     && !(lang === 'hi' && /\b(age|problem|health|thanks?|thank you|please|sorry|okay|ok|booking|help|staff|token|registration|issue|doctor ji|dhanyavaad)\b/i.test(t)) // pure Hindi on the Hindi tab: the voice can't say English words
     && !/\bmain\b[^.?!]*\b(karta|sakta|raha|deta|leta|jaata|aata|samajhta|bhejta|bulata) hoon\b/i.test(t) // Seva is female: "karti hoon", never "karta hoon"
-    && !/\b(aapka|bachche ka|unka|uska|tumhara|apka) (age|umar|umr|takleef|taklif)\b|\b(aapki|bachche ki|unki|uski|tumhari|apki) (naam|nam|name)\b/i.test(t) // Hindi gender: aapki umar, aapka naam && (t.match(/[.?!]/g) || []).length <= 3
+    && !/\b(aapka|bachche ka|unka|uska|tumhara|apka) (age|umar|umr|takleef|taklif)\b|\b(aapki|bachche ki|unki|uski|tumhari|apki) (naam|nam|name)\b/i.test(t) // Hindi gender: aapki umar, aapka naam
+    && (t.match(/[.?!]/g) || []).length <= 3
     && /^[\x20-\x7E]+$/.test(t) // Roman letters only: Hindi is shown and spoken from Roman text
     && !ADVICE_WORDS.test(t) && !/\d/.test(t)
     && (!want || KEYWORD[want].test(t))
