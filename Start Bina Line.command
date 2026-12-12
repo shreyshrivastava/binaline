@@ -28,7 +28,8 @@ HOST_IP="$IP" docker compose up -d --build || { echo "Could not start Bina Line.
 echo "Waiting for the app (the first start downloads the AI models and can take several minutes)..."
 until curl -s -o /dev/null http://localhost:$PORT; do sleep 3; done
 
-open -a "Google Chrome" "http://localhost:$PORT/#staff" 2>/dev/null || open "http://localhost:$PORT/#staff"
+# three tabs: kiosk, staff screen, hall TV (a new install opens on setup in each)
+open -a "Google Chrome" "http://localhost:$PORT/" "http://localhost:$PORT/#staff" "http://localhost:$PORT/#display" 2>/dev/null || open "http://localhost:$PORT/#staff"
 echo
 echo "Bina Line is running."
 echo "  Kiosk (this computer):  http://localhost:$PORT"

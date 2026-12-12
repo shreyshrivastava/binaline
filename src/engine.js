@@ -471,7 +471,10 @@ export function turn(prev, text, parsed = null) {
   }
   const L = SAY[prev.lang], f = { ...prev.f, ...(doc.unknown ? { doctorAsked: doc.name } : { doctor: doc }) };
   const note = doc.unknown ? L.docUnknown : doc.open ? L.docHere(doc.name, doc.dept) : L.docAway(doc.name);
-  const x = parsed || extract(text, prev.stage.startsWith('ask_') ? prev.stage.slice(4) : null);
+  // the doctor's name is not the patient's: "doctor Vikram Singh se milna hai" must not make the patient Vikram Singh
+  text = clean(text).replace(new RegExp(`\\b(${clean(doc.name).split(' ').filter((w) => w.length >= 3).join('|')})\\b`, 'g'), ' ');
+  parsed = null;
+  const x = extract(text, prev.stage.startsWith('ask_') ? prev.stage.slice(4) : null);
   if (x.emergency || x.symptoms.length || x.name || x.age != null || x.duration) {
     const n = turn0({ ...prev, f }, text, parsed);
     return ['emergency', 'help'].includes(n.stage) ? n : { ...n, say: `${note} ${n.say}` };

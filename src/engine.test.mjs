@@ -583,3 +583,14 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   console.log(!bad.length ? 'SLANG PASS' : `SLANG FAIL ${JSON.stringify(bad)}`);
   if (bad.length) process.exitCode = 1;
 }
+
+// The requested doctor's name is never taken as the patient's name
+{
+  const { turn, newSession, setHospital } = await import('./engine.js');
+  setHospital([{ name: 'Orthopaedics', open: true, doctors: [{ name: 'Dr. Vikram Singh', open: true }] }]);
+  const s = turn(newSession('hinglish'), 'doctor Vikram Singh se milna hai, ghutne mein dard hai');
+  setHospital(null);
+  const ok = !s.f.name && s.f.doctor?.name === 'Vikram Singh' && s.f.symptoms.includes('knee') && s.stage === 'ask_name';
+  console.log(ok ? 'DOCTOR NAME NOT PATIENT PASS' : `DOCTOR NAME NOT PATIENT FAIL ${JSON.stringify([s.f, s.say])}`);
+  if (!ok) process.exitCode = 1;
+}

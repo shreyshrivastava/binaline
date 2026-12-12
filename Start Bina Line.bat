@@ -20,7 +20,7 @@ echo Waiting for the app (the first start downloads the AI models and can take s
 :wait
 curl -s -o nul http://localhost:3000 || (timeout /t 3 >nul & goto wait)
 
-start "" chrome "http://localhost:3000/#staff" || start "" "http://localhost:3000/#staff"
+start "" chrome "http://localhost:3000/" "http://localhost:3000/#staff" "http://localhost:3000/#display" || start "" "http://localhost:3000/#staff"
 echo.
 echo Bina Line is running.
 echo   Kiosk (this computer):  http://localhost:3000
