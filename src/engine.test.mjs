@@ -443,7 +443,7 @@ import { setHospital, findDoctor } from './engine.js';
   g = go('en', ['I want to see Dr Verma, I have a cough since 2 days']); assert.match(g.say, /Verma is not in today/); assert.equal(g.stage, 'ask_name'); assert.equal(department(g.f), 'General Medicine');
   g = go('hi', ['Dr Gupta ko dikhana hai']); assert.match(g.say, /Is naam ke doctor/); assert.equal(g.f.doctorAsked, 'Gupta');
   assert.equal(findDoctor('mera naam ravi sharma hai'), null); // a patient called Sharma is not Dr Sharma
-  assert.match(go('hinglish', ['bukhar hai do din se', 'Ramesh', '54']).say, /purush hain ya mahila/); // the Hindi voice can't say "male"
+  assert.match(go('hinglish', ['bukhar hai do din se', 'Ramesh', '54']).say, /purush hain ya mahila/); // Whisper hears a spoken "male" as "मेल"
   assert.match(go('en', ['I have had a cough for 2 days', 'Lakshmi', '45']).say, /male or female/);
   g = go('hi', ['ghutne mein dard hai kal se, doctor Verma ko dikhana hai', 'Suresh', '62', 'aadmi']); assert.match(g.say, /haddi rog aaj band hai/); // doctor away AND department closed: both said
   g = go('hi', ['ghutne mein dard hai kal se', 'Suresh', '62', 'aadmi']); assert.match(g.say, /haddi rog aaj band hai/); assert.equal(department(g.f), 'General Medicine');
@@ -460,5 +460,62 @@ import { setHospital, findDoctor } from './engine.js';
   const ok = !checkLine('Shukriya. Yeh purush ke liye kab se hai?', 'hi', 'duration', 'purush') && checkLine('Shukriya. Yeh takleef kab se hai?', 'hi', 'duration', 'purush')
     && !checkLine('Thanks. Since when has the male had this?', 'en', 'duration', 'male');
   console.log(ok ? 'NO GENDER IN MODEL LINES PASS' : 'NO GENDER IN MODEL LINES FAIL');
+  if (!ok) process.exitCode = 1;
+}
+
+// "mera naam X hai" corrects a misheard name at any point, and "nahi" never becomes part of the name
+{
+  const { turn, newSession } = await import('./engine.js');
+  let s = newSession('hinglish');
+  const seen = [];
+  for (const t of ['mera naam shri hai', 'mera naam shreya shreevaastav hai', 'nahi mera naam shreya shreevaastav nahi shreya shreevaastav hai']) { s = turn(s, t); seen.push(s); }
+  const [a, b, c] = seen;
+  const ok = a.f.name === 'Shri' && b.f.name === 'Shreya Srivastava' && /Shreya Srivastava ji/.test(b.say) && b.nameJust === true
+    && c.f.name === 'Shreya Srivastava' && !c.f.symptoms.length && c.stage === 'intake' && !/Inmein se/.test(c.say);
+  console.log(ok ? 'NAME CORRECTION ANY TIME PASS' : `NAME CORRECTION ANY TIME FAIL ${JSON.stringify(seen.map((x) => [x.f.name, x.stage, x.say]))}`);
+  if (!ok) process.exitCode = 1;
+}
+
+// English: "Twenty-two" is 22 (not 20, and not a 2-year-old child), Seva thanks the patient, and no "for since"
+{
+  const { turn, newSession } = await import('./engine.js');
+  const go = (lines) => lines.reduce((s, t) => turn(s, t), newSession('en'));
+  const a = go(['I have a headache', 'my name is Shreya', 'twenty-two years old']);
+  const b = go(['I have a headache', 'my name is Shreya', 'Twenty-two.', 'Female.', 'Since yesterday.']);
+  const ok = a.f.age === 22 && a.stage === 'ask_gender' && /^Thank you\. Are you male/.test(a.say)
+    && b.f.age === 22 && /headache since yesterday\. Is that right\?/.test(b.say);
+  console.log(ok ? 'ENGLISH AGE + THANKS PASS' : `ENGLISH AGE + THANKS FAIL ${JSON.stringify([a.f.age, a.say, b.f.age, b.say])}`);
+  if (!ok) process.exitCode = 1;
+}
+
+// Side talk while Seva asks "since when?" is not a duration; "main mel hoon" (Whisper's spelling of "male") is male
+{
+  const { turn, newSession } = await import('./engine.js');
+  const go = (lines) => lines.reduce((s, t) => turn(s, t), newSession('hinglish'));
+  const a = go(['bukhar hai', 'mera naam Shrey hai', '28', 'main mel hoon']);
+  const b = turn(a, 'echuali jast chenjej too purush aur mahila in d inglej varjan');
+  const c = turn(b, 'teen din se');
+  const ok = a.f.gender === 'M' && a.stage === 'ask_duration' && !b.f.duration && b.stage === 'ask_duration' && c.stage === 'confirm' && /teen din se/.test(c.say) && !/varjan/.test(c.say);
+  console.log(ok ? 'SIDE TALK IGNORED PASS' : `SIDE TALK IGNORED FAIL ${JSON.stringify([a.f, b.f.duration, c.say])}`);
+  if (!ok) process.exitCode = 1;
+}
+
+// Booking by department: kept only if the problem fits; the department word itself is not a symptom
+{
+  const { turn, newSession, setHospital, summary } = await import('./engine.js');
+  setHospital(null);
+  const go = (lang, lines) => lines.reduce((s, t) => turn(s, t), newSession(lang));
+  const rest = ['mera naam Shrey hai', '28', 'purush', 'do din se'];
+  const skinOk = go('hinglish', ['skin department mein dikhana hai', 'khujli ho rahi hai', ...rest]);
+  const skinNo = go('hinglish', ['skin department mein dikhana hai', 'pet mein dard hai', ...rest]);
+  const ent = go('hinglish', ['ENT mein appointment chahiye']);
+  const eye = go('en', ['I want to book an appointment in the eye department', 'my eyes are red', 'my name is Shrey', '28', 'male', 'two days']);
+  const symptomOnly = go('hinglish', ['aankh mein dard hai']);
+  const ok = summary(skinOk.f).dept === 'Skin' && skinOk.stage === 'confirm' && !/nahin lagti/.test(skinOk.say)
+    && summary(skinNo.f).dept === 'General Medicine' && /Skin wali nahin lagti/.test(skinNo.say)
+    && /ENT department/.test(ent.say) && !ent.f.name && ent.stage === 'intake'
+    && summary(eye.f).dept === 'Eye' && /^Okay, Eye\./.test(go('en', ['I want to book an appointment in the eye department']).say)
+    && !symptomOnly.f.askedDept;
+  console.log(ok ? 'BOOK BY DEPARTMENT PASS' : `BOOK BY DEPARTMENT FAIL ${JSON.stringify([summary(skinOk.f).dept, skinOk.say, summary(skinNo.f).dept, skinNo.say, ent.say, ent.f.name, summary(eye.f).dept, symptomOnly.f.askedDept])}`);
   if (!ok) process.exitCode = 1;
 }

@@ -104,7 +104,7 @@ const OFFTOPIC = /\b(code|coding|program(ming)?|python|javascript|java|html|sql|
 const DONT_KNOW = /\b(pata nahi|nahi pata|pata nai|maloom nahi|nahi maloom|malum nahi|don'?t know|do not know|no idea|not sure|samajh nahi)\b/;
 const NO = /\b(nahi|nahin|nai|na|galat|no|wrong|not correct)\b/;
 
-export const clean = (t) => toRoman(t || '').toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+export const clean = (t) => toRoman(t || '').toLowerCase().replace(/[.,!?।-]/g, ' ').replace(/\s+/g, ' ').trim();
 export const wordCount = (t) => (clean(t) ? clean(t).split(' ').length : 0);
 
 export function detectLang(t) {
@@ -151,9 +151,11 @@ export function extract(text, asking = null) {
   // "ghutne mein dard ... gir gaya" -> keep knee, fall is context
   if (out.symptoms.length) out.department = SYMPTOMS.find((s) => s[0] === out.symptoms[0])[2];
 
-  let m = c.match(/(?:mera naam|meri naam|naam|my name is|name is|i am|main)\s+([a-z]+(?: [a-z]+){0,2}?)\s*(?:$|,|\d|(?:hai|hoon|hun|ho|aur|and|age|umar|it|its|i|spelled|spelling)\b)/);
+  // the last "mera naam ..." wins ("nahi mera naam X nahi X hai" = X), and a "nahi" never joins the name
+  const said = c.slice(Math.max(c.lastIndexOf('mera naam'), c.lastIndexOf('my name')) + 1 || 0).replace(/\b(nahi|nahin|nai|na|no)\b.*$/, ' hai');
+  let m = said.match(/(?:mera naam|meri naam|naam|my name is|name is|i am|main)\s+([a-z]+(?: [a-z]+){0,2}?)\s*(?:$|,|\d|(?:hai|hoon|hun|ho|aur|and|age|umar|it|its|i|spelled|spelling)\b)/);
   const notName = (w) => /^(bahut|bimar|theek|thik|pareshan|sick|not|fine|pregnan|garbh|thak|kamzor|beemar|ill|yahan|aaya|aayi|checkup|doctor)/.test(w) || NOT_A_NAME.test(w) || SYMPTOMS.some(([, re]) => re.test(w));
-  if (m && !notName(m[1])) out.name = nameSpell(m[1].replace(/ (hai|hoon|aur|and)$/, ''));
+  if (m && !notName(m[1])) { out.name = nameSpell(m[1].replace(/ (hai|hoon|aur|and)$/, '')); out.nameSaid = /naam|name/.test(m[0]); } // nameSaid: an explicit "mera naam" replaces an earlier name
   // "Rajesh hoon, ..." : a name at the very start followed by "hoon"
   if (!out.name && (m = c.match(/^([a-z]+(?: [a-z]+)?) (hoon|hun|hu)\b/)) && !notName(m[1]) && wordCount(m[1]) <= 2) out.name = nameSpell(m[1]);
   const DUR_RE = new RegExp(`${NUMW}\\s*(din|dino|days?|hafte?|hafta|haftey|weeks?|mahine|mahina|months?|ghante|hours?)|\\bse\\b|since`);
@@ -185,7 +187,8 @@ export function extract(text, asking = null) {
   // vague but real answers: "kaafi mahino se", "kai saal se"; and a bare "kal" / "parso" next to the complaint ("gir gaya tha kal")
   if (!out.duration && (m = c.match(/\b(kaa?fi|bahut|kai|kuch) (din|dino|dinon|hafte|hafton|mahine|mahino|mahinon|saal|saalon|time|samay|weeks|months|years|days)\b/))) out.duration = m[0];
   if (!out.duration && (m = c.match(/\b(kal raat|kal subah|kal shaam|aaj subah|kal|parso|parson|yesterday|today morning|last night)\b/))) out.duration = m[0];
-  if (!out.duration && asking === 'duration' && wordCount(c) >= 1 && !NO.test(c) && !YES.test(c)) out.duration = c.replace(/\b(se|hai|ji)\b/g, '').trim();
+  if (!out.duration && asking === 'duration' && wordCount(c) >= 1 && (wordCount(c) <= 4 || DUR_RE.test(c)) && !NO.test(c) && !YES.test(c)) // a long sentence with no time in it is side talk, not an answer
+    out.duration = c.replace(/\b(se|hai|ji)\b/g, '').trim();
 
   // A bare name before the complaint ("Ramesh Kumar"): 1 to 3 plain words that aren't anything else Seva knows
   if (!out.name && asking === null && !out.symptoms.length && out.age == null && !out.duration && nameLike && /^[a-z][a-z .']*$/.test(c)
@@ -196,8 +199,8 @@ export function extract(text, asking = null) {
   // Gender: said outright ("mahila hoon", "ladka hai"), or a complaint only women have. "lady doctor chahiye" is about the doctor.
   const g = c.replace(/\b(lady|ladies|mahila|female|male|purush|gents) (doctor|dr|daktar)\b/g, '');
   out.gender = /\b(anya|other|transgender|kinnar)\b/.test(g) ? 'O'
-    : /\b(mahila|aurat|stree|istri|female|woman|lady|ladies|ladki|girl|beti|bachchi|bitiya|daughter)\b/.test(g) || out.symptoms.some((k) => k === 'pregnancy' || k === 'period') ? 'F'
-    : /\b(purush|aadmi|mard|male|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
+    : /\b(mahila|aurat|stree|istri|female|femel|fimel|woman|lady|ladies|ladki|girl|beti|bachchi|bitiya|daughter)\b/.test(g) || out.symptoms.some((k) => k === 'pregnancy' || k === 'period') ? 'F'
+    : /\b(purush|aadmi|mard|male|mel|mil|meil|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
     : asking === 'gender' && /^(f|female)$/.test(g) ? 'F' : null;
 
   if (out.name && /^(h+m+|u+m+|a+h*|o+h*|e+h*|ha+n*|hu+|uh+|er+|mm+|ji|haa?n ji|kya|ok|okay|hello|hi)$/i.test(out.name.trim())) out.name = null; // fillers and noise are not names
@@ -219,6 +222,7 @@ export const SAY = {
     age: 'Aapki umar kitni hai?', childAge: 'Bachche ki umar kitni hai?',
     gender: 'Aap purush hain ya mahila?', childGender: 'Bachcha ladka hai ya ladki?',
     duration: 'Yeh kab se hai?',
+    deptAsked: (d) => `Theek hai, ${DEPT_HI[d] || d} vibhaag.`, deptMoved: (a, w) => `Aapki takleef ${DEPT_HI[a] || a} ki nahin lagti, isliye aapko ${DEPT_HI[w] || w} mein bheja jaayega.`,
     docHere: (n, d) => `Doctor ${n} aaj ${DEPT_HI[d] || d} mein hain. Aapki parchi unke liye banegi.`, docAway: (n) => `Doctor ${n} aaj nahin hain, isliye aapko kisi aur doctor ko dikhaya jaayega.`,
     docUnknown: 'Is naam ke doctor ki jaankari mere paas nahin hai. Aapko aapki takleef ke hisaab se doctor ke paas bheja jaayega.',
     closed: (w, d) => d === 'Needs help' ? `${DEPT_HI[w] || w} aaj band hai. Karmchaari aapki madad karenge.` : `${DEPT_HI[w] || w} aaj band hai, isliye aapko ${DEPT_HI[d] || d} mein bheja jaayega.`,
@@ -246,8 +250,9 @@ export const SAY = {
     noise: "Sorry, I couldn't hear that. Come a little closer and say it again?", deaf: "I still can't hear you. Tap the mic when you're ready.",
     name: "What's your name?", childName: "What's the child's name?",
     age: 'And your age?', childAge: "And the child's age?",
-    gender: 'Are you male or female?', childGender: 'Is the child a boy or a girl?',
-    duration: 'Since when?',
+    gender: 'Thank you. Are you male or female?', childGender: 'Thank you. Is the child a boy or a girl?',
+    duration: 'Thanks. Since when?',
+    deptAsked: (d) => `Okay, ${d}.`, deptMoved: (a, w) => `Your problem doesn't sound like ${a}, so you'll go to ${w}.`,
     docHere: (n, d) => `Doctor ${n} is in today, in ${d}. I'll book you with them.`, docAway: (n) => `Doctor ${n} is not in today, so another doctor will see you.`,
     docUnknown: "I don't have a doctor by that name, so I'll send you to the right department for your problem.",
     closed: (w, d) => d === 'Needs help' ? `${w} is closed today. A staff member will help you.` : `${w} is closed today, so you'll go to ${d}.`,
@@ -266,7 +271,7 @@ export const SAY = {
     risk: "That sounds important. I'm calling staff now. Go to the counter, or wait here.",
     help: "Sorry, I didn't get that. I'm calling a staff member to help you.",
     handoff: "I don't know that for sure. I'm calling a staff member who can tell you.",
-    readback: (f) => `${f.name}, ${f.genderEn ? f.genderEn + ', ' : ''}${f.age}, ${f.symptomsEn} for ${f.duration}. Is that right?`,
+    readback: (f) => `${f.name}, ${f.genderEn ? f.genderEn + ', ' : ''}${f.age}, ${f.symptomsEn} ${/^(since|for)\b/i.test(f.duration) ? '' : 'for '}${f.duration}. Is that right?`,
     bye: 'Thank you, take care.',
     token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Watch for your number on the screen.`,
   },
@@ -277,6 +282,7 @@ export const SAY = {
     age: 'Aapki age kya hai?', childAge: 'Bachche ki age kya hai?',
     gender: 'Aap purush hain ya mahila?', childGender: 'Bachcha ladka hai ya ladki?',
     duration: 'Yeh kab se hai?',
+    deptAsked: (d) => `Theek hai, ${d} department.`, deptMoved: (a, w) => `Aapki problem ${a} wali nahin lagti, isliye aapko ${w} mein bheja jaayega.`,
     docHere: (n, d) => `Doctor ${n} aaj ${d} mein hain. Aapki parchi unke liye banegi.`, docAway: (n) => `Doctor ${n} aaj available nahin hain, isliye aapko kisi aur doctor ko dikhaya jaayega.`,
     docUnknown: 'Is naam ke doctor ki details mere paas nahin hain. Aapko aapki problem ke hisaab se doctor ke paas bheja jaayega.',
     closed: (w, d) => d === 'Needs help' ? `${w} aaj band hai. Staff aapki help karenge.` : `${w} aaj band hai, isliye aapko ${d} mein bheja jaayega.`,
@@ -290,8 +296,8 @@ export const SAY = {
     unsure: 'Main guess nahi karungi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     whatShort: 'Bataiye, kya problem hai?',
     offtopic: 'Sorry, main sirf registration aur token mein help karti hoon.',
-    chat: { greet: 'Hello ji.', how: 'Main theek hoon, thanks.', thanks: 'Welcome ji.', who: 'Main Seva hoon. Main token dilwati hoon aur sahi doctor tak bhejti hoon.', bye: 'Take care.' },
-    nameEcho: (n) => `${n} ji, thanks. Agar naam galat hai, to no boliye.`, nameAgain: 'Sorry. Apna naam phir se, dheere dheere boliye. Spelling bhi bol sakte hain.', nameType: 'Sorry, main aapka naam theek se samajh nahin paa rahi. Please neeche apna naam type kar dijiye.', nameThanks: (n) => `${n} ji, thanks.`, nameStaff: 'Koi baat nahi, staff naam correct kar denge.',
+    chat: { greet: 'Hello ji.', how: 'Main theek hoon, shukriya.', thanks: 'Welcome ji.', who: 'Main Seva hoon. Main token dilwati hoon aur sahi doctor tak bhejti hoon.', bye: 'Take care.' },
+    nameEcho: (n) => `${n} ji, shukriya. Agar naam galat hai, to no boliye.`, nameAgain: 'Sorry. Apna naam phir se, dheere dheere boliye. Spelling bhi bol sakte hain.', nameType: 'Sorry, main aapka naam theek se samajh nahin paa rahi. Please neeche apna naam type kar dijiye.', nameThanks: (n) => `${n} ji, shukriya.`, nameStaff: 'Koi baat nahi, staff naam correct kar denge.',
     risk: 'Yeh important lag raha hai. Staff ko abhi bula rahi hoon. Counter par jaaiye, ya yahin rukiye.',
     help: 'Sorry, samajh nahi paayi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka answer mere paas nahi hai. Staff ko bula rahi hoon, woh bata denge.',
@@ -317,6 +323,23 @@ const DOC = '(?:doctor|dr|daktar|dactar|doktar|doctar)';
 const NOT_DOC_NAME = /^(se|ko|ne|ki|ka|ke|sahab|saab|sahib|ji|hai|kab|kahan|chahiye|milna|dikhana|aur|the|is|ko|please)$/;
 // "Doctor Sharma se milna hai" / "Sharma doctor": a doctor on the hospital's list, or the name of one who isn't
 // shortcut: two doctors with the same surname go to the first one listed; staff can move the patient
+// "skin department", "aankh ke doctor", "ENT mein dikhana hai": a department asked for by name. A cue word is needed,
+// so "aankh mein dard" stays a symptom.
+const DEPT_WORDS = [
+  ['Paediatrics', /\b(paediatric\w*|pediatric\w*|child specialist|bachch\w* ke|bachch\w* wale|baal rog)\b/],
+  ['Orthopaedics', /\b(orthop\w*|ortho|haddi (ke|wale|rog)|bone)\b/],
+  ['ENT', /\b(ent|e n t|naak kaan gala|kaan naak gala|kaan (ke|wale))\b/],
+  ['Gynaecology', /\b(gyna\w*|gyne\w*|stree rog|mahila (ke|wale) doctor|lady doctor)\b/],
+  ['Skin', /\b(skin|dermat\w*|twacha|chamdi (ke|wale))\b/],
+  ['Eye', /\b(eye|eyes|ophthal\w*|aankh (ke|wale)|netra)\b/],
+  ['General Medicine', /\b(general (medicine|physician|doctor|opd)|medicine|saamaanya|physician)\b/],
+];
+const DEPT_CUE = /\b(department|dept|vibhag|opd|specialist|clinic|doctor|daktar|section|wale|ke doctor|dikhana|dikhaana|appointment|booking|book)\b/;
+export function findDept(c) {
+  if (!DEPT_CUE.test(c)) return null;
+  const hit = DEPT_WORDS.find(([, re]) => re.test(c));
+  return hit ? { dept: hit[0], rest: c.replace(hit[1], ' ') } : null; // rest: without the department words, so "skin department" is not a skin symptom
+}
 export function findDoctor(c) {
   if (!HOSP) return null;
   for (const d of HOSP) for (const doc of d.doctors || []) {
@@ -352,9 +375,12 @@ export function wantedDept(f) {
   if (f.doctor?.open) return f.doctor.dept;
   if ((f.age != null && f.age < 14)) return 'Paediatrics';
   const s = SYMPTOMS.find((x) => x[0] === f.symptoms[0]);
+  if (f.askedDept && (!s || deptFits(f.askedDept, f.symptoms))) return f.askedDept; // the department they asked for, if their problem fits it
   return s ? s[2] : 'General Medicine';
 }
 // A department closed today sends the patient to General Medicine, or to staff if that is closed too
+// A problem fits a department if any of its symptoms belongs there; General Medicine takes anything
+const deptFits = (d, syms) => d === 'General Medicine' || syms.some((k) => SYMPTOMS.find((x) => x[0] === k)?.[2] === d);
 export function department(f) {
   const d = wantedDept(f);
   return deptOpen(d) ? d : deptOpen('General Medicine') ? 'General Medicine' : 'Needs help';
@@ -393,7 +419,7 @@ export function summary(f) {
 function ask(s, key) {
   const L = SAY[s.lang];
   const prompt = { what: L.what, name: s.f.child ? L.childName : L.name, age: s.f.child ? L.childAge : L.age, gender: s.f.child ? L.childGender : L.gender, duration: L.duration }[key];
-  if (key === 'confirm') { const w = wantedDept(s.f), d = department(s.f); return { ...s, stage: 'confirm', say: `${w !== d && !s.f.doctor?.open ? L.closed(w, d) + ' ' : ''}${L.readback(summary(s.f))}` }; }
+  if (key === 'confirm') { const w = wantedDept(s.f), d = department(s.f); return { ...s, stage: 'confirm', say: `${s.f.askedDept && s.f.askedDept !== w ? L.deptMoved(s.f.askedDept, w) + ' ' : ''}${w !== d && !s.f.doctor?.open ? L.closed(w, d) + ' ' : ''}${L.readback(summary(s.f))}` }; }
   return { ...s, stage: key === 'what' ? 'intake' : `ask_${key}`, say: prompt };
 }
 
@@ -413,7 +439,9 @@ function fail(s, msg) {
 
 // Fill only empty fields (never overwrite what the patient already said); returns true if anything new arrived
 function absorb(s, x) {
-  const got = (x.name && !s.f.name) || (x.age != null && s.f.age == null) || (x.gender && !s.f.gender) || (x.duration && !s.f.duration) || (x.symptoms.length && !s.f.symptoms.length);
+  const fixed = x.nameSaid && s.f.name && x.name !== s.f.name;
+  if (fixed) { s.f.name = x.name; s.nameFixed = true; } // "mera naam X hai" corrects a misheard name at any point
+  const got = fixed || (x.name && !s.f.name) || (x.age != null && s.f.age == null) || (x.gender && !s.f.gender) || (x.duration && !s.f.duration) || (x.symptoms.length && !s.f.symptoms.length);
   if (x.name && !s.f.name) s.f.name = x.name;
   if (x.age != null && s.f.age == null) s.f.age = x.age;
   if (x.gender && !s.f.gender) s.f.gender = x.gender;
@@ -427,7 +455,18 @@ function absorb(s, x) {
 // A request for a named doctor is answered first (in today or not), then the normal turn carries on
 export function turn(prev, text, parsed = null) {
   const doc = !['done', 'emergency', 'help'].includes(prev.stage) && !prev.f.doctor && !prev.f.doctorAsked ? findDoctor(clean(text)) : null;
-  if (!doc) return turn0(prev, text, parsed);
+  if (!doc) {
+    const dept = !['done', 'emergency', 'help'].includes(prev.stage) && !prev.f.askedDept && !prev.f.doctor ? findDept(clean(text)) : null;
+    if (!dept) return turn0(prev, text, parsed);
+    const f = { ...prev.f, askedDept: dept.dept }, note = SAY[prev.lang].deptAsked(dept.dept);
+    const x = extract(dept.rest, null);
+    if (x.emergency || x.symptoms.length || x.age != null || x.duration) { // the same sentence also says the problem
+      const n = turn0({ ...prev, f }, dept.rest, null);
+      return ['emergency', 'help'].includes(n.stage) ? n : { ...n, say: `${note} ${n.say}` };
+    }
+    const nx = ask({ ...prev, f, say: null, event: null, choices: null, fails: 0 }, nextMissing(f));
+    return { ...nx, say: `${note} ${nx.say}` };
+  }
   const L = SAY[prev.lang], f = { ...prev.f, ...(doc.unknown ? { doctorAsked: doc.name } : { doctor: doc }) };
   const note = doc.unknown ? L.docUnknown : doc.open ? L.docHere(doc.name, doc.dept) : L.docAway(doc.name);
   const x = parsed || extract(text, prev.stage.startsWith('ask_') ? prev.stage.slice(4) : null);
@@ -526,7 +565,8 @@ function turn0(prev, text, parsed = null) {
     return fail(s, `${SAY[s.lang].noise}`);
   }
   const nx = ask({ ...s, fails: 0 }, nextMissing(s.f));
-  if (!hadName && s.f.name && nx.stage !== 'confirm') {
+  if ((!hadName || s.nameFixed) && s.f.name && nx.stage !== 'confirm') {
+    delete nx.nameFixed;
     if ((s.nameTries || 0) >= 3) return { ...nx, nameJust: false, say: `${SAY[s.lang].nameThanks(s.f.name)} ${nx.say}` }; // typed: take it as written, no read-back
     return { ...nx, say: `${SAY[s.lang].nameEcho(s.f.name)} ${nx.say}`, ask: nx.say, nameJust: true }; // ask: lets the LLM thank them by name, then ask
   }
