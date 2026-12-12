@@ -233,7 +233,7 @@ export const SAY = {
     whatShort: 'Bataiye, kya takleef hai?',
     offtopic: 'Maaf kijiye, main sirf parchi banwane mein madad karti hoon.',
     chat: { greet: 'Namaste ji.', how: 'Main theek hoon, shukriya.', thanks: 'Koi baat nahin ji.', who: 'Main Seva hoon. Main parchi banwati hoon aur sahi doctor tak bhejti hoon.', bye: 'Dhyaan rakhiye.' },
-    nameEcho: (n) => `${n} ji, shukriya. Agar naam galat hai, to nahin boliye.`, nameAgain: 'Maaf kijiye. Apna naam phir se, dheere dheere boliye.', nameStaff: 'Koi baat nahin, karmchaari naam theek kar denge.',
+    nameEcho: (n) => `${n} ji, shukriya. Agar naam galat hai, to nahin boliye.`, nameAgain: 'Maaf kijiye. Apna naam phir se, dheere dheere boliye.', nameStaff: 'Koi baat nahin, karmchaari naam theek kar denge.', nameType: 'Maaf kijiye, main aapka naam theek se nahin samajh paa rahi. Kripya neeche apna naam likh dijiye.', nameThanks: (n) => `${n} ji, shukriya.`,
     risk: 'Yeh zaroori lag raha hai. Karmchaari ko abhi bula rahi hoon. Poochtaachh khidki par jaaiye, ya yahin rukiye.',
     help: 'Maaf kijiye, samajh nahin paayi. Karmchaari ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka jawaab mere paas nahin hai. Karmchaari ko bula rahi hoon, woh bata denge.',
@@ -262,7 +262,7 @@ export const SAY = {
     whatShort: "What's troubling you?",
     offtopic: 'Sorry, I can only help with registration and tokens.',
     chat: { greet: 'Hello, welcome.', how: "I'm well, thanks.", thanks: 'You’re welcome.', who: "I'm Seva. I get you a token and the right doctor.", bye: 'Take care.' },
-    nameEcho: (n) => `Thanks, ${n}. If that's wrong, say no.`, nameAgain: 'Sorry. Your name again, slowly? You can spell it too.', nameStaff: 'No problem, staff will fix your name.',
+    nameEcho: (n) => `Thanks, ${n}. If that's wrong, say no.`, nameAgain: 'Sorry. Your name again, slowly? You can spell it too.', nameStaff: 'No problem, staff will fix your name.', nameType: "Sorry, I can't quite catch your name. Please type it below.", nameThanks: (n) => `Thank you, ${n}.`,
     risk: "That sounds important. I'm calling staff now. Go to the counter, or wait here.",
     help: "Sorry, I didn't get that. I'm calling a staff member to help you.",
     handoff: "I don't know that for sure. I'm calling a staff member who can tell you.",
@@ -291,7 +291,7 @@ export const SAY = {
     whatShort: 'Bataiye, kya problem hai?',
     offtopic: 'Sorry, main sirf registration aur token mein help karti hoon.',
     chat: { greet: 'Hello ji.', how: 'Main theek hoon, thanks.', thanks: 'Welcome ji.', who: 'Main Seva hoon. Main token dilwati hoon aur sahi doctor tak bhejti hoon.', bye: 'Take care.' },
-    nameEcho: (n) => `${n} ji, thanks. Agar naam galat hai, to no boliye.`, nameAgain: 'Sorry. Apna naam phir se, dheere dheere boliye. Spelling bhi bol sakte hain.', nameStaff: 'Koi baat nahi, staff naam correct kar denge.',
+    nameEcho: (n) => `${n} ji, thanks. Agar naam galat hai, to no boliye.`, nameAgain: 'Sorry. Apna naam phir se, dheere dheere boliye. Spelling bhi bol sakte hain.', nameType: 'Sorry, main aapka naam theek se samajh nahin paa rahi. Please neeche apna naam type kar dijiye.', nameThanks: (n) => `${n} ji, thanks.`, nameStaff: 'Koi baat nahi, staff naam correct kar denge.',
     risk: 'Yeh important lag raha hai. Staff ko abhi bula rahi hoon. Counter par jaaiye, ya yahin rukiye.',
     help: 'Sorry, samajh nahi paayi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka answer mere paas nahi hai. Staff ko bula rahi hoon, woh bata denge.',
@@ -462,11 +462,11 @@ function turn0(prev, text, parsed = null) {
     }
   }
   // Name correction by voice only: right after Seva repeats the name, "nahi" means the name was misheard.
-  // Two re-tries at most, then keep the last name and let staff fix it (never loops).
+  // Three tries by voice, then the patient types it (never loops, never needs staff).
   if (prev.nameJust && NO.test(c) && !DONT_KNOW.test(c) && x.age == null && !x.duration && !x.symptoms.length && wordCount(c) <= 6) {
     const L = SAY[s.lang], tries = (s.nameTries || 0) + 1;
-    if (x.name) return { ...ask({ ...s, nameTries: tries, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })), say: `${L.nameEcho(x.name)} ${ask({ ...s, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })).say}`, nameJust: tries < 2 };
-    if (tries > 2) { const nx = ask({ ...s, f: { ...s.f, nameUnsure: true } }, nextMissing(s.f)); return { ...nx, say: `${L.nameStaff} ${nx.say}` }; }
+    if (x.name) return { ...ask({ ...s, nameTries: tries, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })), say: `${L.nameEcho(x.name)} ${ask({ ...s, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })).say}`, nameJust: tries < 3 };
+    if (tries > 2) return { ...s, nameTries: tries, prevName: s.f.name, stage: 'ask_name', f: { ...s.f, name: null }, say: L.nameType, event: 'type_name' }; // 3 misses: open the keyboard
     return { ...s, nameTries: tries, prevName: s.f.name, stage: 'ask_name', f: { ...s.f, name: null }, say: L.nameAgain };
   }
   if (x.symptoms.length && UNSURE.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].unsure, event: 'unsure' };
@@ -527,7 +527,7 @@ function turn0(prev, text, parsed = null) {
   }
   const nx = ask({ ...s, fails: 0 }, nextMissing(s.f));
   if (!hadName && s.f.name && nx.stage !== 'confirm') {
-    if ((s.nameTries || 0) >= 2) return { ...nx, nameJust: false, say: `${SAY[s.lang].nameStaff} ${nx.say}`, f: { ...nx.f, nameUnsure: true } }; // second re-try: keep it, staff will check
+    if ((s.nameTries || 0) >= 3) return { ...nx, nameJust: false, say: `${SAY[s.lang].nameThanks(s.f.name)} ${nx.say}` }; // typed: take it as written, no read-back
     return { ...nx, say: `${SAY[s.lang].nameEcho(s.f.name)} ${nx.say}`, ask: nx.say, nameJust: true }; // ask: lets the LLM thank them by name, then ask
   }
   return nx;

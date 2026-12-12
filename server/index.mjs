@@ -2,8 +2,9 @@
 //   GET  /api/queue            hall view (token, dept, status only: no names)  · with X-Staff-Pin: full records
 //   GET  /api/events[?pin=]    the same, pushed live (Server-Sent Events)
 //   POST /api/patients         kiosk registers a patient; the server gives the token
-//   POST /api/op               staff only (PIN): update, rename, callNext, reset, endDay, settings, depts, newSetup
-//   GET  /api/setup            {needed, hospital, depts}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff PIN -> one-time recovery code
+//   POST /api/op               staff password: update, rename, callNext, reset, endDay (logged with who did it)
+//                              admin password only: settings, depts, staff, log, newSetup
+//   GET  /api/setup            {needed, hospital, depts}: is this a fresh install?  · POST /api/setup: first-run hospital name + staff password -> one-time recovery code
 //   POST /api/recover          forgot the PIN: {code, newPin} with the recovery code -> new PIN and a new recovery code
 // Lost both? On the hospital computer: node server/index.mjs --new-setup (wipes PIN, name and records; next visit shows setup)
 // Needs Node 22+ (built-in node:sqlite). Run: node server/index.mjs
@@ -21,7 +22,8 @@ const DB = process.env.DB_PATH || 'data/binaline.db';
 mkdirSync(dirname(DB), { recursive: true });
 const db = new DatabaseSync(DB);
 db.exec(`CREATE TABLE IF NOT EXISTS patients (id TEXT PRIMARY KEY, token INTEGER UNIQUE NOT NULL, rec TEXT NOT NULL);
-         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+         CREATE TABLE IF NOT EXISTS log (at INTEGER NOT NULL, who TEXT NOT NULL, op TEXT NOT NULL, token INTEGER)`);
 
 const SEED = [
   ['Sunita Devi', 45, 'Bukhaar aur badan dard, 3 din', 'General Medicine', 'green'],
@@ -52,11 +54,14 @@ const hall = (q) => q.map(({ id, token, dept, status, at }) => ({ id, token, dep
 // Staff PIN: set on the first-run setup screen and stored hashed; STAFF_PIN in the environment overrides it (and skips setup)
 const ENV_PIN = process.env.STAFF_PIN ? String(process.env.STAFF_PIN) : null;
 const hashPin = (pin, salt = randomBytes(16).toString('hex')) => `${salt}:${scryptSync(pin, salt, 32).toString('hex')}`;
+const hashOk = (pin, stored) => { const [salt, h] = (stored || '').split(':'); return !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(pin, salt, 32)); };
+const getStaff = () => { try { return JSON.parse(getMeta('staff') || '[]'); } catch { return []; } };
+// Who is this password? The admin (set at setup) or one of the staff accounts the admin created. null = nobody.
 const pinOk = (pin) => {
-  if (typeof pin !== 'string' || !pin) return false;
-  if (ENV_PIN) return pin === ENV_PIN;
-  const [salt, h] = (getMeta('pin') || '').split(':');
-  return !!h && timingSafeEqual(Buffer.from(h, 'hex'), scryptSync(pin, salt, 32));
+  if (typeof pin !== 'string' || !pin) return null;
+  if (ENV_PIN ? pin === ENV_PIN : hashOk(pin, getMeta('pin'))) return { who: 'Admin', admin: true };
+  const s = getStaff().find((a) => hashOk(pin, a.h));
+  return s ? { who: s.name, admin: false } : null;
 };
 // This computer's addresses on the hospital network, so setup can show the links for the other screens
 // Inside Docker the server only sees the container's own 172.x address, so HOST_IP (set in docker-compose) wins when present
@@ -76,19 +81,36 @@ const cleanDepts = (d) => {
     doctors: (Array.isArray(x?.doctors) ? x.doctors.slice(0, 30) : []).map((doc) => ({ name: STR(doc?.name, 60)?.trim(), open: doc?.open !== false })).filter((doc) => doc.name) }));
   return out.every((x) => x.name) ? out : null;
 };
-const validPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
+// Password rules follow NIST SP 800-63B rev 4: length over complexity (no "must have a symbol"), whole-password blocklist, no forced changes
+// shortcut: a small built-in blocklist of the most common passwords; swap in a breached-password list (e.g. top 100k) for a real rollout
+const COMMON = new Set(['123456789012', '1234567890123', '12345678901234', '123456123456', 'qwertyuiopas', 'qwertyuiop123', '111111111111', '000000000000',
+  'passwordpassword', 'password1234', 'password12345', 'password123456', 'iloveyou1234', 'adminadmin123', 'administrator', 'welcome12345', 'letmein12345',
+  'abcdefghijkl', 'abcdef123456', 'abc123abc123', 'asdfghjklasdf', 'hospital1234', 'hospital12345', 'hospital@123', 'binaline1234', 'binaline12345',
+  'doctor123456', 'opdopdopdopd', 'india1234567', 'jaihind12345', 'changeme1234', 'zaq12wsxcde3', '1q2w3e4r5t6y']);
+const pwError = (p) => {
+  if (typeof p !== 'string') return 'Password must be at least 12 characters';
+  const n = [...p].length, low = p.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (n < 12) return 'Password must be at least 12 characters. A short sentence works well, like "seva opd ward three"';
+  if (n > 128) return 'Password can be at most 128 characters';
+  const hosp = (getMeta('hospital') || '').toLowerCase().trim();
+  if (COMMON.has(low.replace(/ /g, '')) || /^(.)\1+$/.test(low) || (hosp && low.replace(/ /g, '') === hosp.replace(/\s+/g, ''))) return 'That password is too common or easy to guess. Choose another one';
+  return null;
+};
+const validEmail = (e) => e === '' || (typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+const audit = (who, op, token = null) => db.prepare('INSERT INTO log (at, who, op, token) VALUES (?, ?, ?, ?)').run(Date.now(), who, op, token);
 // 5 wrong PINs lock staff login for a minute, so a 4-digit PIN can't be guessed by trying them all
 let fails = 0, lockedUntil = 0;
 function checkPin(pin) {
   if (pin == null) return false;
   if (Date.now() < lockedUntil) return 'locked';
-  if (pinOk(pin)) { fails = 0; return true; }
+  const u = pinOk(pin);
+  if (u) { fails = 0; return u; }
   if (++fails >= 5) { fails = 0; lockedUntil = Date.now() + 60_000; }
   return false;
 }
 
 // Fresh setup from the hospital computer itself (needs the machine, not just the network): forgets the PIN, name and every record
-const newSetup = () => { wipe(); db.exec('DELETE FROM meta'); setMeta('day', today()); };
+const newSetup = () => { wipe(); db.exec('DELETE FROM meta; DELETE FROM log'); setMeta('day', today()); };
 if (process.argv.includes('--new-setup')) { newSetup(); console.log('Bina Line reset: open the staff screen to set it up again.'); process.exit(0); }
 if (!getMeta('day')) setMeta('day', today()); // a new install starts with an empty queue; staff can load sample data with "Reset sample data"
 
@@ -102,6 +124,7 @@ function broadcast() {
 function purgeIfNewDay() {
   if (getMeta('day') === today()) return;
   wipe(); setMeta('day', today()); broadcast();
+  db.prepare('DELETE FROM log WHERE at < ?').run(Date.now() - 365 * 86_400_000); // the action log keeps a year (DPDP Rules, Rule 6), patient records a day
   console.log('New day: patient records deleted');
 }
 purgeIfNewDay(); // also on start: a computer switched on next morning starts clean
@@ -138,15 +161,17 @@ const json = (res, code, v) => { res.writeHead(code, { 'Content-Type': 'applicat
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const sent = req.headers['x-staff-pin'] ?? url.searchParams.get('pin');
-  const chk = checkPin(sent), staff = chk === true;
-  const denied = (res) => json(res, chk === 'locked' ? 429 : 401, { error: chk === 'locked' ? 'too many wrong PINs; wait a minute' : setupNeeded() ? 'set up first' : 'wrong PIN' });
+  const chk = checkPin(sent), user = typeof chk === 'object' && chk ? chk : null, staff = !!user;
+  const denied = (res) => json(res, chk === 'locked' ? 429 : 401, { error: chk === 'locked' ? 'too many wrong passwords; wait a minute' : setupNeeded() ? 'set up first' : 'wrong password' });
   try {
-    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '', address: getMeta('address') || '', depts: getDepts(), ...(staff && { ips: lanIps() }) });
+    if (req.method === 'GET' && url.pathname === '/api/setup') return json(res, 200, { needed: setupNeeded(), hospital: getMeta('hospital') || '', address: getMeta('address') || '', depts: getDepts(), ...(staff && { ips: lanIps(), who: user.who, admin: user.admin }), ...(user?.admin && { email: getMeta('email') || '', staff: getStaff().map((a) => a.name) }) });
     if (req.method === 'POST' && url.pathname === '/api/setup') {
       if (!setupNeeded()) return json(res, 403, { error: 'already set up; change settings from the staff screen' });
-      const { pin, hospital, address } = await body(req);
-      if (!validPin(pin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
-      setMeta('pin', hashPin(pin)); setMeta('hospital', STR(hospital, 80)?.trim() || ''); setMeta('address', STR(address, 200)?.trim() || '');
+      const { pin, hospital, address, email = '' } = await body(req);
+      setMeta('hospital', STR(hospital, 80)?.trim() || ''); // first, so the password can't simply be the hospital's name
+      const bad = pwError(pin); if (bad) { setMeta('hospital', ''); return json(res, 400, { error: bad }); }
+      if (!validEmail(email.trim?.() ?? email)) { setMeta('hospital', ''); return json(res, 400, { error: 'That email address does not look right' }); }
+      setMeta('pin', hashPin(pin)); setMeta('address', STR(address, 200)?.trim() || ''); setMeta('email', email.trim()); audit('Admin', 'setup');
       return json(res, 200, { ok: true, recovery: newRecovery(), ips: lanIps() });
     }
     if (req.method === 'POST' && url.pathname === '/api/recover') {
@@ -155,8 +180,8 @@ http.createServer(async (req, res) => {
       const { code, newPin, fresh } = await body(req);
       if (!recoveryOk(code)) { if (++fails >= 5) { fails = 0; lockedUntil = Date.now() + 60_000; } return json(res, 401, { error: 'wrong recovery code' }); }
       if (fresh === true) { fails = 0; newSetup(); broadcast(); return json(res, 200, { ok: true, fresh: true }); } // recovery code can also start over
-      if (!validPin(newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
-      fails = 0; setMeta('pin', hashPin(newPin));
+      const bad = pwError(newPin); if (bad) return json(res, 400, { error: bad });
+      fails = 0; setMeta('pin', hashPin(newPin)); audit('Admin', 'password reset with recovery code');
       return json(res, 200, { ok: true, recovery: newRecovery() });
     }
     if (req.method === 'GET' && url.pathname === '/api/queue') {
@@ -185,18 +210,40 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/op') {
       if (!staff) return denied(res);
       const { op, ...args } = await body(req);
+      const ADMIN = ['newSetup', 'settings', 'depts', 'staff', 'log'];
+      if (ADMIN.includes(op) && !user.admin) return json(res, 403, { error: 'only the admin can do this' });
+      if (op === 'log') return json(res, 200, db.prepare('SELECT at, who, op, token FROM log ORDER BY at DESC LIMIT 200').all());
+      if (op === 'staff') { // add or remove a staff account; each person gets their own password so the log shows who did what
+        const list = getStaff();
+        if (typeof args.remove === 'string') { setMeta('staff', JSON.stringify(list.filter((a) => a.name !== args.remove))); audit(user.who, `removed staff ${args.remove}`); return json(res, 200, { ok: true, staff: getStaff().map((a) => a.name) }); }
+        if (args.add) {
+          const name = STR(args.add.name, 40)?.trim();
+          if (!name || /^admin$/i.test(name) || list.some((a) => a.name.toLowerCase() === name.toLowerCase())) return json(res, 400, { error: 'Give each person a different name' });
+          if (list.length >= 30) return json(res, 400, { error: 'At most 30 staff accounts' });
+          const bad = pwError(args.add.password); if (bad) return json(res, 400, { error: bad });
+          if (pinOk(args.add.password)) return json(res, 400, { error: 'Each person needs their own password' });
+          setMeta('staff', JSON.stringify([...list, { name, h: hashPin(args.add.password) }])); audit(user.who, `added staff ${name}`);
+        }
+        return json(res, 200, { ok: true, staff: getStaff().map((a) => a.name) });
+      }
       if (op === 'newSetup') { if (ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' }); newSetup(); broadcast(); return json(res, 200, { ok: true }); } // forget PIN, name and records
       if (op === 'settings') { // hospital name and/or a new PIN
-        if (args.newPin != null && !validPin(args.newPin)) return json(res, 400, { error: 'PIN must be 4 to 8 digits' });
+        if (args.newPin != null && pwError(args.newPin)) return json(res, 400, { error: pwError(args.newPin) });
+        if (args.email != null && !validEmail(String(args.email).trim())) return json(res, 400, { error: 'That email address does not look right' });
         if (args.newPin != null && ENV_PIN) return json(res, 400, { error: 'PIN is fixed by STAFF_PIN on the server' });
-        if (args.newPin != null) setMeta('pin', hashPin(args.newPin));
+        if (args.newPin != null) { setMeta('pin', hashPin(args.newPin)); audit(user.who, 'changed admin password'); }
+        if (args.email != null) setMeta('email', String(args.email).trim());
         if (typeof args.hospital === 'string') setMeta('hospital', args.hospital.slice(0, 80).trim());
         if (typeof args.address === 'string') setMeta('address', args.address.slice(0, 200).trim());
         return json(res, 200, { ok: true });
       }
       if (op === 'depts') { const d = cleanDepts(args.depts); if (!d) return json(res, 400, { error: 'every department needs a name (at most 30)' }); setMeta('depts', JSON.stringify(d)); return json(res, 200, { ok: true }); }
       if (!OPS[op]) return json(res, 400, { error: 'unknown op' });
-      OPS[op](args); broadcast(); return json(res, 200, { ok: true });
+      const tok = (id) => all().find((x) => x.id === id)?.token ?? null;
+      const before = op === 'callNext' ? all().find((x) => x.dept === args.dept && x.status === 'waiting')?.token ?? null : tok(args.id);
+      OPS[op](args); broadcast();
+      audit(user.who, op === 'update' ? `update ${Object.keys(args.patch || {}).join('+')}${args.patch?.status ? ' ' + args.patch.status : ''}` : op, before); // token numbers only: no names or complaints in the log
+      return json(res, 200, { ok: true });
     }
     json(res, 404, { error: 'not found' });
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }

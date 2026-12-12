@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI, setHospital, deptNames } from './engine.js';
-import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings, saveDepts } from './store.js';
+import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings, saveDepts, addStaff, removeStaff, getLog } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
 import { sttEnabled, recordAnswer, transcribe } from './stt.js';
@@ -242,6 +242,8 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
     const asking = cur.stage.startsWith('ask_') ? cur.stage.slice(4) : null;
     const n = turn(cur, text, await thinking(parse(text, asking, cur.stage), cur.lang));
     setS(n); sRef.current = n;
+    if (n.event === 'type_name') { voiceMode.current = false; rec.current?.abort?.(); setKbd(true); } // name misheard 3 times: the patient types it
+    else if (cur.event === 'type_name' && kbd) { setKbd(false); voiceMode.current = true; } // name typed: back to voice
     const sm = summary(n.f);
     const addPatient = (p) => addRec(p).catch((e) => { console.error('queue server', e); return null; }); // a lost save must not stop Seva
     if (home && ['emergency', 'risk'].includes(n.event)) { await binaSays(HOME[n.lang].sos, n.lang); return; } // at home there is no ward to send them to: 108 first
@@ -427,7 +429,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
           const state = listening ? 'listening' : speaking ? 'speaking' : busy ? 'thinking' : 'idle';
           return (
             <div className="flex flex-col gap-4 py-2">
-              <div className="sticky -top-4 z-10 -mx-3 md:-mx-10 px-3 flex flex-col items-center gap-2 pt-4 pb-3 bg-white/95 backdrop-blur border-b border-stone-100">
+              <div className="sticky -top-4 z-10 -mx-3 md:-mx-10 px-3 flex flex-col items-center gap-2 [@media(max-height:820px)]:gap-1 pt-4 pb-3 [@media(max-height:820px)]:pt-2 [@media(max-height:820px)]:pb-2 bg-white/95 backdrop-blur border-b border-stone-100">
                 <Orb state={state} small onClick={tapMic} />
                 <p className={`text-xl md:text-2xl font-bold ${state === 'listening' ? 'text-red-700' : 'text-[#075E54]'}`} role="status">
                   {state === 'listening' ? T.pill : state === 'speaking' ? T.speaking : state === 'thinking' ? '…' : T.tapToTalk}
@@ -482,7 +484,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
           <div className="card-in self-center w-full max-w-[32rem] rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] overflow-hidden">
             <div className="text-center p-6 text-stone-800">
               <p className="text-xl font-semibold text-stone-500">{T.yourToken}</p>
-              <p className="display-num text-[7rem] md:text-[9rem] leading-none font-black text-[#075E54]" data-testid="token">{ticket.token}</p>
+              <p className="display-num text-[7rem] md:text-[9rem] [@media(max-height:820px)]:text-[5.5rem] leading-none font-black text-[#075E54]" data-testid="token">{ticket.token}</p>
               <p className="text-2xl font-bold text-[#128C7E]" data-testid="dept">{lang === 'hi' ? toHindiScript(DEPT_HI[ticket.dept] || ticket.dept) : ticket.dept}</p>
               {nameEdit == null ? (
                 <p className="text-xl mt-2 flex items-center justify-center gap-2 flex-wrap" data-testid="ticket-name">
@@ -552,12 +554,12 @@ function Orb({ state, onClick, small }) { // eslint-disable-line react/prop-type
     thinking: 'radial-gradient(circle at 30% 28%, #fef3c7 0%, #fbbf24 40%, #b45309 100%)', idle: 'radial-gradient(circle at 30% 28%, #dcfce7 0%, #34d399 40%, #128C7E 100%)' };
   return (
     <button type="button" onClick={onClick} disabled={state === 'thinking'} aria-label={state === 'listening' ? 'Stop listening' : 'Speak / boliye'}
-      className={`orb orb-${state} relative ${small ? 'w-28 h-28 md:w-36 md:h-36' : 'w-44 h-44 md:w-56 md:h-56'} shrink-0 rounded-full cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#075E54] disabled:cursor-wait`}>
+      className={`orb orb-${state} relative ${small ? 'w-28 h-28 md:w-36 md:h-36 [@media(max-height:820px)]:w-20 [@media(max-height:820px)]:h-20' : 'w-44 h-44 md:w-56 md:h-56 [@media(max-height:820px)]:w-36 [@media(max-height:820px)]:h-36'} shrink-0 rounded-full cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#075E54] disabled:cursor-wait`}>
       <span className="orb-halo absolute -inset-6 rounded-full" aria-hidden />
       <span className="absolute inset-0 rounded-full shadow-[0_30px_60px_-15px_rgba(7,94,84,.5)]" style={{ background: colors[state] }} aria-hidden />
       <span className="relative flex h-full items-center justify-center text-white">
-        {state === 'speaking' ? <span className={`flex items-center gap-2 ${small ? 'h-14' : 'h-24'}`} aria-hidden>{[0, 1, 2, 3, 4].map((k) => <span key={k} className="orb-bar w-3 rounded-full bg-white" style={{ animationDelay: `${k * 0.11}s` }} />)}</span>
-          : <MicIcon className={small ? 'w-12 h-12 md:w-16 md:h-16' : 'w-20 h-20 md:w-24 md:h-24'} />}
+        {state === 'speaking' ? <span className={`flex items-center gap-2 ${small ? 'h-14 [@media(max-height:820px)]:h-9' : 'h-24'}`} aria-hidden>{[0, 1, 2, 3, 4].map((k) => <span key={k} className="orb-bar w-3 rounded-full bg-white" style={{ animationDelay: `${k * 0.11}s` }} />)}</span>
+          : <MicIcon className={small ? 'w-12 h-12 md:w-16 md:h-16 [@media(max-height:820px)]:w-9 [@media(max-height:820px)]:h-9' : 'w-20 h-20 md:w-24 md:h-24'} />}
       </span>
     </button>
   );
@@ -667,7 +669,7 @@ const chip = (p) => p.status === 'booked' ? ['Booked from home', 'bg-sky-100 tex
   : p.status === 'called' ? ['Called', 'bg-blue-600 text-white'] : ['Waiting', 'bg-stone-200 text-stone-800'];
 const mins = (at) => Math.max(0, Math.round((Date.now() - at) / 60000));
 
-// Staff screen is behind a PIN (set STAFF_PIN on the server)
+// Staff screen is behind a password: the admin's, or each staff member's own
 function useHospital() {
   const [h, setH] = useState({ loading: true, needed: false, hospital: '' });
   const load = () => getSetup().then(setH).catch(() => setH({ needed: false, hospital: '' }));
@@ -675,19 +677,19 @@ function useHospital() {
   return [h, load];
 }
 
-// First run on a new install: name the hospital and choose the staff PIN
+// First run on a new install: name the hospital and choose the admin password
+const PW_HINT = 'At least 12 characters. A short sentence is easiest to remember, like "seva opd ward three". No symbols needed.';
 function Setup({ onDone }) { // eslint-disable-line react/prop-types
-  const [f, setF] = useState({ hospital: '', address: '', pin: '', pin2: '' });
+  const [f, setF] = useState({ hospital: '', address: '', email: '', pin: '', pin2: '' });
   const [err, setErr] = useState('');
   const [done, setDone] = useState(null); // {recovery, ips}
   const [step, setStep] = useState('code');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setErr('');
-    if (!/^\d{4,8}$/.test(f.pin)) return setErr('PIN must be 4 to 8 digits');
-    if (f.pin !== f.pin2) return setErr('The two PINs do not match');
+    if (f.pin !== f.pin2) return setErr('The two passwords do not match');
     if (!f.hospital.trim()) return setErr('Please type the hospital or clinic name');
-    try { setDone(await setup(f.pin, f.hospital, f.address)); } catch (x) { setErr(x.message); }
+    try { setDone(await setup(f.pin, f.hospital, f.address, f.email)); } catch (x) { setErr(x.message); }
   };
   if (done && step === 'code') return <RecoveryCode code={done.recovery} onDone={() => setStep('links')} />;
   if (done) return <ScreenLinks ips={done.ips} hospital={f.hospital} onDone={onDone} />;
@@ -695,15 +697,18 @@ function Setup({ onDone }) { // eslint-disable-line react/prop-types
   return (
     <form onSubmit={submit} className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
       <h2 className="text-3xl font-extrabold text-stone-900">Set up Bina Line</h2>
-      <p className="text-stone-500 mt-2 mb-6">First time on this computer. Tell us your hospital's name and address, and choose the PIN your staff will use to open the queue. Patients never see this screen.</p>
+      <p className="text-stone-500 mt-2 mb-6">First time on this computer. Tell us your hospital's name and address, and choose the admin password. You can add a separate password for each staff member afterwards, under Settings. Patients never see this screen.</p>
       <label className="block text-sm font-semibold mb-1" htmlFor="hosp">Hospital or clinic name</label>
       <input id="hosp" autoFocus value={f.hospital} onChange={set('hospital')} maxLength={80} placeholder="District Hospital, Sitapur" className={field} />
       <label className="block text-sm font-semibold mb-1" htmlFor="addr">Address</label>
       <textarea id="addr" value={f.address} onChange={set('address')} maxLength={200} rows={2} placeholder="Station Road, Sitapur, Uttar Pradesh 261001" className={field.replace('rounded-full', 'rounded-3xl') + ' py-3'} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="pin1">Staff PIN (4 to 8 digits)</label>
-      <input id="pin1" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="pin2">Type the PIN again</label>
-      <input id="pin2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="email">Institution email (optional)</label>
+      <input id="email" type="email" autoComplete="email" value={f.email} onChange={set('email')} maxLength={120} placeholder="cmo.sitapur@example.in" className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="pin1">Admin password</label>
+      <input id="pin1" type="password" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field.replace('mb-4', 'mb-1')} />
+      <p className="text-xs text-stone-500 mb-4">{PW_HINT}</p>
+      <label className="block text-sm font-semibold mb-1" htmlFor="pin2">Type the password again</label>
+      <input id="pin2" type="password" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
       {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
       <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Finish setup</button>
       <p className="text-xs text-stone-500 mt-3">Next you get a recovery code, then the links to open on the kiosk, the staff desk and the hall TV. Patient records are deleted automatically at the end of each day.</p>
@@ -716,7 +721,7 @@ function RecoveryCode({ code, onDone }) { // eslint-disable-line react/prop-type
   return (
     <div className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
       <h2 className="text-2xl font-extrabold text-stone-900">Write down your recovery code</h2>
-      <p className="text-stone-500 mt-2 mb-5">If anyone forgets the staff PIN, this code sets a new one. It is shown only once and stored scrambled, so nobody can read it back later, including us. Keep it somewhere safe, away from the kiosk.</p>
+      <p className="text-stone-500 mt-2 mb-5">If anyone forgets the admin password, this code sets a new one. It is shown only once and stored scrambled, so nobody can read it back later, including us. Keep it somewhere safe, away from the kiosk.</p>
       <p className="font-mono text-3xl font-bold tracking-widest text-center text-[#075E54] bg-[#075E54]/5 rounded-2xl py-5 select-all" aria-label="Recovery code">{code}</p>
       <button onClick={onDone} className="mt-6 w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">I have written it down</button>
     </div>
@@ -731,29 +736,29 @@ function ForgotPin({ onDone, onBack }) { // eslint-disable-line react/prop-types
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setErr('');
-    if (!/^\d{4,8}$/.test(f.pin)) return setErr('PIN must be 4 to 8 digits');
-    if (f.pin !== f.pin2) return setErr('The two PINs do not match');
+    if (f.pin !== f.pin2) return setErr('The two passwords do not match');
     try { setCode(await recover(f.code, f.pin)); } catch (x) { setErr(x.message); }
   };
   if (code) return <RecoveryCode code={code} onDone={onDone} />;
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
   return (
     <form onSubmit={submit} className="max-w-md mx-auto mt-12 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
-      <h2 className="text-2xl font-extrabold text-stone-900">Forgot the PIN?</h2>
-      <p className="text-stone-500 mt-2 mb-5">Enter the recovery code you wrote down at setup, then choose a new PIN.</p>
+      <h2 className="text-2xl font-extrabold text-stone-900">Forgot the admin password?</h2>
+      <p className="text-stone-500 mt-2 mb-5">Enter the recovery code you wrote down at setup, then choose a new admin password. Staff who forget theirs: the admin removes and re-adds them in Settings.</p>
       <label className="block text-sm font-semibold mb-1" htmlFor="rc">Recovery code</label>
       <input id="rc" autoFocus autoComplete="off" value={f.code} onChange={set('code')} placeholder="ABCD-EFGH-JKLM" className={field + ' font-mono uppercase'} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="rp1">New staff PIN (4 to 8 digits)</label>
-      <input id="rp1" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="rp2">Type the new PIN again</label>
-      <input id="rp2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="rp1">New admin password</label>
+      <input id="rp1" type="password" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field.replace('mb-4', 'mb-1')} />
+      <p className="text-xs text-stone-500 mb-4">{PW_HINT}</p>
+      <label className="block text-sm font-semibold mb-1" htmlFor="rp2">Type the new password again</label>
+      <input id="rp2" type="password" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
       {err && <p role="alert" className="text-red-700 text-sm mb-2">{err}</p>}
-      <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Set new PIN</button>
+      <button className="w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Set new password</button>
       <button type="button" onClick={onBack} className="mt-3 w-full min-h-[48px] rounded-full border border-stone-300 cursor-pointer">Back to login</button>
       {f.code.replace(/[^A-Za-z0-9]/g, '').length >= 12 && <StartOver code={f.code} />}
       <details className="mt-5 text-sm text-stone-600">
         <summary className="cursor-pointer font-semibold">Lost the recovery code too?</summary>
-        <p className="mt-2">Start a new setup from the hospital computer that runs Bina Line. This forgets the PIN, the hospital name and today's patient records. In a terminal on that computer, run:</p>
+        <p className="mt-2">Start a new setup from the hospital computer that runs Bina Line. This forgets the passwords, the hospital name and today's patient records. In a terminal on that computer, run:</p>
         <code className="block mt-2 p-3 rounded-xl bg-stone-100 text-xs break-all">docker compose exec web node server/index.mjs --new-setup</code>
         <p className="mt-2">Then open the staff screen again to set it up.</p>
       </details>
@@ -771,7 +776,7 @@ function ScreenLinks({ ips = [], hospital, onDone, compact }) { // eslint-disabl
   const [copied, setCopied] = useState('');
   const copy = (u) => { navigator.clipboard?.writeText(u).then(() => { setCopied(u); setTimeout(() => setCopied(''), 1500); }); };
   const base = host || `http://<this computer's address>${port}`;
-  const rows = [['Kiosk', 'The tablet or laptop patients talk to', `${base}/`], ['Staff screen', 'The registration desk or doctor\'s computer (needs the PIN)', `${base}/#staff`], ['Hall TV', 'A smart TV browser or any laptop on HDMI. Tap it once to turn on sound', `${base}/#display`]];
+  const rows = [['Kiosk', 'The tablet or laptop patients talk to', `${base}/`], ['Staff screen', 'The registration desk or doctor\'s computer (needs a password)', `${base}/#staff`], ['Hall TV', 'A smart TV browser or any laptop on HDMI. Tap it once to turn on sound', `${base}/#display`]];
   const list = (
     <ul className="space-y-3">
       {rows.map(([name, where, url]) => (
@@ -804,7 +809,7 @@ function StartOver({ code }) { // eslint-disable-line react/prop-types
     <div className="mt-5 pt-4 border-t border-stone-200">
       {!sure ? <button type="button" onClick={() => setSure(true)} className="w-full min-h-[48px] rounded-full border border-red-300 text-red-700 font-semibold cursor-pointer hover:bg-red-50">Start a completely new setup</button> : (
         <div role="alertdialog" aria-label="Confirm new setup" className="rounded-2xl bg-red-50 border border-red-200 p-4">
-          <p className="text-sm text-red-800 font-semibold">This forgets the staff PIN, the hospital name and today's patient records. It can't be undone.</p>
+          <p className="text-sm text-red-800 font-semibold">This forgets the admin password, the hospital name and today's patient records. It can't be undone.</p>
           <div className="flex gap-2 mt-3">
             <button type="button" onClick={go} className="min-h-[44px] px-5 rounded-full bg-red-700 text-white font-bold cursor-pointer">Yes, start over</button>
             <button type="button" onClick={() => setSure(false)} className="min-h-[44px] px-5 rounded-full border border-stone-300 cursor-pointer">Cancel</button>
@@ -857,20 +862,63 @@ function DeptEditor({ depts, setDepts }) {
 }
 /* eslint-enable react/prop-types */
 
+// One login per staff member, so the activity log can say who called, renamed or closed each token
+function StaffAccounts({ names }) { // eslint-disable-line react/prop-types
+  const [list, setList] = useState(names);
+  const [n, setN] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState('');
+  const add = async () => { setErr(''); try { setList((await addStaff(n.trim(), pw)).staff); setN(''); setPw(''); } catch (x) { setErr(x.message); } };
+  const field = 'rounded-full border border-stone-200 bg-white px-4 min-h-[44px] outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]';
+  return (
+    <fieldset className="mb-4 rounded-2xl border border-stone-200 p-4">
+      <legend className="px-1 text-sm font-semibold">Staff accounts</legend>
+      <p className="text-xs text-stone-500 mb-3">Each person logs in with their own password. They can work the queue but not change settings.</p>
+      <ul className="mb-3">{list.map((x) => (
+        <li key={x} className="flex items-center justify-between py-1"><span>{x}</span>
+          <button type="button" onClick={async () => setList((await removeStaff(x)).staff)} className="text-sm text-red-700 underline-offset-4 hover:underline cursor-pointer">Remove</button></li>))}
+        {!list.length && <li className="text-sm text-stone-500">No staff accounts yet. Everyone uses the admin password.</li>}</ul>
+      <div className="flex flex-col gap-2">
+        <input aria-label="Staff name" placeholder="Name, e.g. Rekha (front desk)" value={n} onChange={(e) => setN(e.target.value)} maxLength={40} className={field} />
+        <input aria-label="Their password" type="password" autoComplete="new-password" placeholder="Their password (12+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} className={field} />
+        {err && <p role="alert" className="text-red-700 text-sm">{err}</p>}
+        <button type="button" onClick={add} disabled={!n.trim() || !pw} className="self-start min-h-[44px] px-5 rounded-full bg-[#e7f6ee] text-[#075E54] font-semibold cursor-pointer disabled:opacity-50">Add staff member</button>
+      </div>
+    </fieldset>
+  );
+}
+
+// Who did what, kept for a year: token numbers only, never names or complaints
+function ActivityLog() {
+  const [rows, setRows] = useState(null);
+  return (
+    <details className="mb-4" onToggle={(e) => e.currentTarget.open && !rows && getLog().then(setRows).catch(() => setRows([]))}>
+      <summary className="cursor-pointer text-sm font-semibold">Activity log</summary>
+      <ul className="mt-2 max-h-64 overflow-y-auto text-sm">{(rows || []).map((r, i) => (
+        <li key={i} className="py-1 border-b border-stone-100"><span className="text-stone-500">{new Date(r.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</span> · <b>{r.who}</b> · {r.op}{r.token != null && ` · token ${r.token}`}</li>))}
+        {rows && !rows.length && <li className="text-stone-500">Nothing yet.</li>}</ul>
+    </details>
+  );
+}
+
 function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-types
-  const [f, setF] = useState({ hospital, address: '', pin: '', pin2: '' });
+  const [f, setF] = useState({ hospital, address: '', email: '', pin: '', pin2: '' });
   const [ips, setIps] = useState([]);
   const [depts, setDepts] = useState(null);
-  useEffect(() => { getSetup().then((h) => { setIps(h.ips || []); setF((x) => ({ ...x, address: h.address || '' })); setDepts(h.depts || DEPTS.map((name) => ({ name, open: true, doctors: [] }))); }).catch(() => {}); }, []);
+  const [me, setMe] = useState(null); // {admin, staff}
+  useEffect(() => { getSetup().then((h) => { setMe({ admin: !!h.admin, staff: h.staff || [] }); setIps(h.ips || []); setF((x) => ({ ...x, address: h.address || '', email: h.email || '' })); setDepts(h.depts || DEPTS.map((name) => ({ name, open: true, doctors: [] }))); }).catch(() => {}); }, []);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setMsg('');
-    if (f.pin && !/^\d{4,8}$/.test(f.pin)) return setMsg('PIN must be 4 to 8 digits');
-    if (f.pin !== f.pin2) return setMsg('The two PINs do not match');
-    try { await saveSettings({ hospital: f.hospital, address: f.address, newPin: f.pin }); if (depts) { await saveDepts(depts); setHospital(depts); } onClose(); } catch (x) { setMsg(x.message); }
+    if (f.pin !== f.pin2) return setMsg('The two passwords do not match');
+    try { await saveSettings({ hospital: f.hospital, address: f.address, email: f.email, newPin: f.pin }); if (depts) { await saveDepts(depts); setHospital(depts); } onClose(); } catch (x) { setMsg(x.message); }
   };
   const field = 'w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] mb-4';
+  if (me && !me.admin) return (
+    <div className="rounded-3xl bg-white/90 border border-stone-100 p-6 mb-4 max-w-md">
+      <p className="mb-4">Only the admin can change settings. Ask whoever set up Bina Line.</p>
+      <button type="button" onClick={onClose} className="min-h-[48px] px-6 rounded-full border border-stone-300 cursor-pointer">Close</button>
+    </div>
+  );
   return (
     <form onSubmit={submit} className="rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-6 mb-4 max-w-md">
       <h3 className="font-bold text-lg mb-2">Settings</h3>
@@ -878,11 +926,16 @@ function Settings({ hospital, onClose }) { // eslint-disable-line react/prop-typ
       <input id="s-hosp" value={f.hospital} onChange={set('hospital')} maxLength={80} className={field} />
       <label className="block text-sm font-semibold mb-1" htmlFor="s-addr">Address</label>
       <textarea id="s-addr" value={f.address} onChange={set('address')} maxLength={200} rows={2} className={field.replace('rounded-full', 'rounded-3xl') + ' py-3'} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="s-pin">New staff PIN (leave empty to keep)</label>
-      <input id="s-pin" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field} />
-      <label className="block text-sm font-semibold mb-1" htmlFor="s-pin2">Type the new PIN again</label>
-      <input id="s-pin2" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="s-email">Institution email</label>
+      <input id="s-email" type="email" value={f.email} onChange={set('email')} maxLength={120} className={field} />
+      <label className="block text-sm font-semibold mb-1" htmlFor="s-pin">New admin password (leave empty to keep)</label>
+      <input id="s-pin" type="password" autoComplete="new-password" value={f.pin} onChange={set('pin')} className={field.replace('mb-4', 'mb-1')} />
+      <p className="text-xs text-stone-500 mb-4">{PW_HINT}</p>
+      <label className="block text-sm font-semibold mb-1" htmlFor="s-pin2">Type the new password again</label>
+      <input id="s-pin2" type="password" autoComplete="new-password" value={f.pin2} onChange={set('pin2')} className={field} />
       {depts && <DeptEditor depts={depts} setDepts={setDepts} />}
+      {me && <StaffAccounts names={me.staff} />}
+      <ActivityLog />
       {msg && <p role="alert" className="text-red-700 text-sm mb-2">{msg}</p>}
       <div className="flex gap-2">
         <button className="min-h-[48px] px-6 rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Save</button>
@@ -904,15 +957,15 @@ function StaffGate() {
   if (h.needed) return <Setup onDone={() => { reload(); setOk(true); }} />;
   if (ok) return <Dashboard hospital={h.hospital} onSaved={reload} onLogout={() => { logout(); setOk(false); }} />;
   if (forgot) return <ForgotPin onDone={() => { setForgot(false); setOk(true); }} onBack={() => setForgot(false)} />;
-  const submit = async (e) => { e.preventDefault(); setErr(''); try { (await login(pin)) ? setOk(true) : setErr('Wrong PIN'); } catch { setErr('Queue server not reachable'); } };
+  const submit = async (e) => { e.preventDefault(); setErr(''); try { (await login(pin)) ? setOk(true) : setErr('Wrong password, or too many tries: wait a minute'); } catch { setErr('Queue server not reachable'); } };
   return (
     <form onSubmit={submit} className="max-w-sm mx-auto mt-20 rounded-3xl bg-white/90 backdrop-blur border border-stone-100 shadow-[0_20px_50px_-25px_rgba(7,94,84,.35)] p-8">
-      <h2 className="text-2xl font-extrabold mb-1 text-stone-900">Staff login</h2><p className="text-stone-500 mb-5">Enter the staff PIN to open the queue.</p>
-      <label className="block text-sm text-stone-600 mb-1" htmlFor="pin">PIN</label>
-      <input id="pin" type="password" inputMode="numeric" autoComplete="off" autoFocus value={pin} onChange={(e) => setPinIn(e.target.value)} className="w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]" />
+      <h2 className="text-2xl font-extrabold mb-1 text-stone-900">Staff login</h2><p className="text-stone-500 mb-5">Enter your password to open the queue.</p>
+      <label className="block text-sm text-stone-600 mb-1" htmlFor="pin">Password</label>
+      <input id="pin" type="password" autoComplete="current-password" autoFocus value={pin} onChange={(e) => setPinIn(e.target.value)} className="w-full rounded-full border border-stone-200 bg-white px-5 min-h-[52px] text-lg outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]" />
       {err && <p role="alert" className="text-red-700 text-sm mt-2">{err}</p>}
       <button className="mt-5 w-full min-h-[52px] rounded-full bg-[#075E54] hover:bg-[#054d44] text-white font-bold cursor-pointer">Open queue</button>
-      <button type="button" onClick={() => setForgot(true)} className="mt-3 w-full min-h-[44px] text-[#075E54] font-semibold underline-offset-4 hover:underline cursor-pointer">Forgot PIN?</button>
+      <button type="button" onClick={() => setForgot(true)} className="mt-3 w-full min-h-[44px] text-[#075E54] font-semibold underline-offset-4 hover:underline cursor-pointer">Forgot the admin password?</button>
     </form>
   );
 }
@@ -1091,7 +1144,7 @@ function Display() {
 
 export default function App() {
   const [tab, setTab] = useState(location.hash.slice(1) || 'patient');
-  useEffect(() => { getSetup().then((h) => setHospital(h.depts)).catch(() => {}); }, []); // the hospital's departments and doctors
+  useEffect(() => { getSetup().then((h) => { setHospital(h.depts); if (h.needed) setTab('staff'); }).catch(() => {}); }, []); // departments and doctors; a fresh install opens on the setup screen, whichever address was typed
   useEffect(() => { location.hash = tab === 'patient' ? '' : tab; }, [tab]);
   // follow address changes in an open tab (typing /#display after /#staff)
   useEffect(() => { const f = () => setTab(location.hash.slice(1) || 'patient'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);

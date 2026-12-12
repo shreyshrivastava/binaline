@@ -271,14 +271,20 @@ import { toSpeech } from './voice.js';
   const fix = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Ramesh']);
   const inline = go('en', ['fever for two days', 'Anita', 'no, my name is Anita Rao']);
   const twice = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Rakesh', 'nahi', 'Rajesh']);
+  const thrice = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Rakesh', 'nahi', 'Rajesh', 'nahi']); // 3 misses: type it
+  const typedName = turn(thrice, 'Rajneesh Kumar');
+  const thriceEn = go('en', ['fever for two days', 'Anil', 'no', 'Amil', 'no', 'Anit', 'no']);
   const ageNo = go('hi', ['teen din se bukhaar hai', 'Ramesh', 'nahi pata']); // "don't know" is not a name complaint
   const ok = consent && staff.event === 'asked_human'
     && echo.stage === 'ask_age' && /Ramesh ji, shukriya/.test(echo.say) && /umar/.test(echo.say)
     && fix.f.name === 'Ramesh' && fix.stage === 'ask_age' && /Ramesh ji/.test(fix.say)
     && inline.f.name === 'Anita Rao' && /Anita Rao/.test(inline.say)
-    && twice.f.name === 'Rajesh' && twice.f.nameUnsure === true && twice.stage === 'ask_age' && /staff|karmchaari/.test(twice.say)
+    && twice.f.name === 'Rajesh' && twice.nameJust === true && !twice.f.nameUnsure && /nahin boliye/.test(twice.say) // third try is still read back
+    && thrice.event === 'type_name' && thrice.stage === 'ask_name' && /likh/.test(thrice.say) && !/karmchaari/.test(thrice.say)
+    && typedName.f.name === 'Rajneesh Kumar' && typedName.stage === 'ask_age' && !typedName.nameJust && /Rajneesh Kumar ji, shukriya/.test(typedName.say) && !/nahin boliye/.test(typedName.say)
+    && thriceEn.event === 'type_name' && /type it/.test(thriceEn.say)
     && ageNo.f.name === 'Ramesh' && ageNo.stage !== 'ask_name';
-  console.log(ok ? 'CONSENT + NAME FIX PASS' : `CONSENT + NAME FIX FAIL ${JSON.stringify([consent, staff.event, echo.stage, echo.say, fix.f.name, fix.stage, inline.f.name, twice.f, twice.stage, ageNo.stage])}`);
+  console.log(ok ? 'CONSENT + NAME FIX PASS' : `CONSENT + NAME FIX FAIL ${JSON.stringify([consent, staff.event, echo.stage, echo.say, fix.f.name, fix.stage, inline.f.name, twice.f, twice.say, thrice.event, thrice.say, typedName.f.name, typedName.say, thriceEn.event, ageNo.stage])}`);
 }
 
 // Echo guard: Seva's own last sentence picked up by the mic is ignored; real short answers are not
