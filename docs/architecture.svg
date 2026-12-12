@@ -86,7 +86,7 @@
 <polygon points="1760,380 1786,364 1786,484 1760,500" fill="#b9e3cc" stroke="#0b3d36" stroke-opacity=".25"/>
 <rect x="1480" y="380" width="280" height="120" rx="6" fill="#ffffff" stroke="#0b3d36" stroke-opacity=".25"/>
 <text x="1498" y="414" font-size="21" font-weight="800" fill="#1c2b28" text-anchor="start">Staff screen</text>
-<text x="1498" y="442" font-size="16" font-weight="500" fill="#4b5f5a" text-anchor="start">Full details, PIN only</text>
+<text x="1498" y="442" font-size="16" font-weight="500" fill="#4b5f5a" text-anchor="start">Full details, staff login</text>
 <polygon points="1480,570 1506,554 1786,554 1760,570" fill="#dff3e8" stroke="#0b3d36" stroke-opacity=".25"/>
 <polygon points="1760,570 1786,554 1786,674 1760,690" fill="#b9e3cc" stroke="#0b3d36" stroke-opacity=".25"/>
 <rect x="1480" y="570" width="280" height="120" rx="6" fill="#ffffff" stroke="#0b3d36" stroke-opacity=".25"/>

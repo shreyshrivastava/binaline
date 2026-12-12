@@ -261,7 +261,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
       setTicket(t);
       voiceMode.current = false; // booking done: say goodbye and stop listening
       await binaSays(SAY[n.lang].token(t) + (home ? ' ' + HOME[n.lang].arrive : '') + ' ' + SAY[n.lang].bye, n.lang);
-    } else if (n.say && n.ask && n.nameJust) await binaSays(await thinking(voiced(n.lang, n.ask, text, null, n.f.name).then((l) => (l === n.ask ? n.say : l)), n.lang), n.lang);
+    } else if (n.nameJust) await binaSays(n.say, n.lang); // name read-back stays fixed: a reworded line used to drop "say no if it's wrong"
     else if (n.say) await binaSays(await thinking(voiced(n.lang, n.say, text, ['chat', 'offtopic'].includes(n.event) || n.fails > cur.fails ? needKey(n) : null), n.lang), n.lang);
   }
 

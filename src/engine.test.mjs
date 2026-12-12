@@ -453,3 +453,12 @@ import { setHospital, findDoctor } from './engine.js';
   setHospital(null); assert.equal(department({ symptoms: ['knee'], age: 40 }), 'Orthopaedics');
   console.log('GENDER, DOCTORS AND DEPARTMENTS PASS');
 }
+
+// Gender words never get into a model-written question ("yeh purush ke liye kab se hai?")
+{
+  const { checkLine } = await import('./engine.js');
+  const ok = !checkLine('Shukriya. Yeh purush ke liye kab se hai?', 'hi', 'duration', 'purush') && checkLine('Shukriya. Yeh takleef kab se hai?', 'hi', 'duration', 'purush')
+    && !checkLine('Thanks. Since when has the male had this?', 'en', 'duration', 'male');
+  console.log(ok ? 'NO GENDER IN MODEL LINES PASS' : 'NO GENDER IN MODEL LINES FAIL');
+  if (!ok) process.exitCode = 1;
+}

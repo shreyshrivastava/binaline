@@ -666,6 +666,7 @@ export function checkLine(line, lang, key, said, reply = false) {
     && (t.match(/[.?!]/g) || []).length <= 3
     && /^[\x20-\x7E]+$/.test(t) // Roman letters only: Hindi is shown and spoken from Roman text
     && !ADVICE_WORDS.test(t) && !/\d/.test(t)
+    && !/\b(purush|mahila|male|female|ladka|ladki|aurat|admi|gender)\b/i.test(t) // gender is only asked with the fixed line; the model once wrote "yeh purush ke liye kab se hai?"
     && (!want || KEYWORD[want].test(t))
     && Object.entries(KEYWORD).every(([k, re]) => k === want || !re.test(t) || (k === 'duration' && /\bkab\b/i.test(said))) // asks one thing only
     && (/^child/.test(key) === /\b(bachch\w*|child|beta|bete|beti|son|daughter|unka|unki|uska|uski)\b/i.test(t)) // child's details for a child, the patient's own otherwise
