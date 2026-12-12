@@ -13,10 +13,8 @@ services:
       - ollama
   tts:
     # Kokoro-82M Hindi voice (Apache 2.0), CPU only; model is built into the image.
-    # Speech-to-text: Hindi Whisper runs here, offline. Set WISPR_API_KEY to use Wispr Flow instead.
+    # Speech-to-text: Hindi Whisper runs here, offline.
     build: ./tts
-    environment:
-      - WISPR_API_KEY=${WISPR_API_KEY:-}
   web:
     build:
       context: .

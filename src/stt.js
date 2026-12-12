@@ -1,6 +1,5 @@
-// Wispr Flow speech-to-text (optional). The browser records one answer, converts it to the 16 kHz mono WAV
-// Wispr expects, and posts it to our own voice server (/stt), which adds the API key. Without a key the
-// server says "disabled" and the app keeps using Chrome's built-in recogniser.
+// Speech-to-text on our own voice server. The browser records one answer, converts it to 16 kHz mono WAV
+// and posts it to /stt, where Whisper transcribes it. If the server is down, the app uses Chrome's recogniser.
 
 const RATE = 16000;
 
@@ -23,7 +22,7 @@ export function toBase64(bytes) {
 }
 
 export async function sttEnabled() {
-  try { const r = await fetch('/stt/health', { signal: AbortSignal.timeout(3000) }); if (!r.ok) return false; const j = await r.json(); return j.enabled === true && (j.provider || 'wispr'); }
+  try { const r = await fetch('/stt/health', { signal: AbortSignal.timeout(3000) }); if (!r.ok) return false; const j = await r.json(); return j.enabled === true && j.provider; }
   catch { return false; }
 }
 

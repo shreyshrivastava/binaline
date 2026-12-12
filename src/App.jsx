@@ -36,7 +36,7 @@ function speakOne(synth, text, lang) {
 const sttReady = sttEnabled().then((v) => { if (sttUp === null) sttUp = v; });
 // Local Whisper keeps Hindi audio on this computer, so the greeting must not mention Google
 const greeting = async (l) => { await sttReady; return SAY[l].greet; };
-let sttUp = null; // server speech-to-text ('wispr' or 'whisper'): checked once (null = not checked yet), off after any failure
+let sttUp = null; // server speech-to-text (local Whisper): checked once (null = not checked yet), off after any failure
 let ttsUp = __TTS__; // turned off for this page load after a failure; browser voice takes over
 let playing = null, speakId = 0;
 const fetchTTS = (text, lang) => fetch('/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang }), signal: AbortSignal.timeout(4000) })
@@ -93,7 +93,7 @@ async function parse(text, asking, stage) {
   try {
     const r = await fetch('/ollama/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000),
-      body: JSON.stringify({ model: __OLLAMA_MODEL__, stream: true, format: 'json', think: false, options: { temperature: 0 }, messages: [{ role: 'user', content: llmPrompt(text, asking) }] }),
+      body: JSON.stringify({ model: __OLLAMA_MODEL__, stream: true, format: 'json', think: false, keep_alive: '30m', options: { temperature: 0 }, messages: [{ role: 'user', content: llmPrompt(text, asking) }] }),
     });
     if (!r.ok || !r.body) throw new Error(r.status);
     // Streamed reply (one JSON line per chunk); stop reading as soon as the model's JSON object is complete
@@ -266,12 +266,12 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
   async function mic() {
     if (listeningRef.current) { rec.current?.stop(); return; }
     if (sttUp === null) sttUp = await sttEnabled();
-    if (sttUp) return micWispr();
+    if (sttUp) return micServer();
     micChrome();
   }
 
-  // Wispr Flow path: record one answer, send to our server, which calls Wispr with the key
-  async function micWispr() {
+  // Server path: record one answer, send it to our voice server, where Whisper transcribes it
+  async function micServer() {
     stopSpeaking();
     const cur = sRef.current.lang; // a ref, not uiLang: this runs from callbacks made before a language switch
     const lang = cur === 'en' ? 'en' : sRef.current.stage === 'ask_name' ? 'name' : cur;
@@ -286,7 +286,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
       setListening(false); listeningRef.current = false;
       if (e?.name === 'NotAllowedError') err = 'not-allowed';
       else if (e?.name === 'NotFoundError') err = 'audio-capture';
-      else { sttUp = false; setLive(''); return micChrome(); } // Wispr unreachable or failed: Chrome's recogniser takes over
+      else { sttUp = false; setLive(''); return micChrome(); } // voice server unreachable or failed: Chrome's recogniser takes over
     }
     finishListening(text, err);
   }

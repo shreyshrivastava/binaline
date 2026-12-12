@@ -203,7 +203,7 @@ import { toSpeech } from './voice.js';
   console.log(bad.length ? `NAMES FAIL ${JSON.stringify(bad)}` : 'NAMES PASS');
 }
 
-// Wispr Flow audio: 16 kHz mono 16-bit WAV, base64
+// Speech-to-text audio: 16 kHz mono 16-bit WAV, base64
 {
   const { encodeWav, toBase64 } = await import('./stt.js');
   const w = encodeWav(new Float32Array([0, 0.5, -1, 2]));
@@ -211,7 +211,7 @@ import { toSpeech } from './voice.js';
   const ok = tag(0) === 'RIFF' && tag(8) === 'WAVE' && tag(36) === 'data' && v.getUint32(24, true) === 16000 && v.getUint16(22, true) === 1
     && v.getUint16(34, true) === 16 && v.getUint32(40, true) === 8 && w.length === 52 && v.getInt16(48, true) === -32767 && v.getInt16(50, true) === 32767
     && Buffer.from(toBase64(w), 'base64').equals(Buffer.from(w));
-  console.log(ok ? 'WISPR WAV PASS' : 'WISPR WAV FAIL');
+  console.log(ok ? 'STT WAV PASS' : 'STT WAV FAIL');
 }
 
 // Small talk and off-topic: friendly, no failed try, conversation picks up where it was

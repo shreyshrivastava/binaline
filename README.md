@@ -123,7 +123,7 @@ No microphone? The kiosk has a keyboard button for typing. For presenting, scrip
 
 ## Environment variables
 
-All of these are optional; `docker compose up` works with none set and without a `.env` file. [.env.example](.env.example) lists them with placeholder values if you want to copy it to `.env`. The only key the project knows about is the optional Wispr Flow one, and it stays on the server.
+All of these are optional; `docker compose up` works with none set and without a `.env` file. [.env.example](.env.example) lists them with placeholder values if you want to copy it to `.env`. The project needs no API keys.
 
 | Name | Default | What |
 |---|---|---|
@@ -133,7 +133,6 @@ All of these are optional; `docker compose up` works with none set and without a
 | `STAFF_PIN` | empty | Empty = choose the staff PIN on the first-run setup screen (stored hashed). Set it to fix the PIN in config instead, e.g. `STAFF_PIN=4821 docker compose up`. |
 | `TZ` | `Asia/Kolkata` | The hospital's timezone. OPD slot times on the token and the end-of-day wipe use it; without it Docker runs on UTC and an 8 AM slot shows as 1:30 PM. |
 | `DB_PATH` | `data/binaline.db` | Where the queue server keeps its SQLite file (`/data/binaline.db` in Docker). |
-| `WISPR_API_KEY` | empty | **Optional.** Turns on [Wispr Flow](https://api-docs.wisprflow.ai) speech-to-text. Empty = the local Whisper models. Run `WISPR_API_KEY=fl-... docker compose up`. |
 
 ## How it works
 
@@ -143,7 +142,7 @@ Every step has a backup, so a booking never depends on one service:
 
 | Step | Normally | If that fails |
 |---|---|---|
-| Listen | Whisper on this computer (Hindi and English models); Wispr Flow first if `WISPR_API_KEY` is set | Wispr error or no internet: local Whisper. Voice service down: Chrome's recogniser |
+| Listen | Whisper on this computer (Hindi and English models), offline | Voice service down: Chrome's recogniser |
 | Understand | Rules decide everything; Gemma 3 4B (Ollama) fills details the rules missed and words the next question | Gemma off, slow, or its line fails the guardrail check: rules alone with fixed lines |
 | Speak | Kokoro voice on this computer | Chrome's voice |
 | Queue | SQLite queue server, live to the staff screen and hall TV | Kiosk can't save: Seva sends the patient to the counter |
@@ -166,7 +165,7 @@ We chose it on two measures, latency and accuracy, using 60 real Hindi recording
 FLEURS is read speech, not patients; volunteer recordings are the next test. The fine-tune may have seen FLEURS-like data in training, so treat 9% as a best case.
 
 
-With `WISPR_API_KEY` set, Wispr Flow does the transcription and local Whisper is the fallback, so the kiosk keeps working offline. The browser records each answer (it stops after 1.2 s of quiet), converts it to the 16 kHz mono WAV that Wispr's API expects (`src/stt.js`), and sends it to our own voice service. That service adds the key and calls Wispr Flow's transcription API (`tts/server.py`, `POST /stt`), so the key never reaches the browser. Each request carries the language from the tab (`hi`, `en`, or both for Hinglish; Hindi when asking the name) and a `dictionary_context` of common Indian names and OPD words, so names like "Srivastava" come out right. If Wispr can't be reached or returns an error, that answer goes to local Whisper instead (tested against a stand-in Wispr server that returns errors or goes away). Transcripts are never logged. We built this against Wispr's published API docs but haven't tested it against the live API yet, because API access is invite-only.
+The browser records each answer (it stops after 1.2 s of quiet), converts it to 16 kHz mono WAV (`src/stt.js`) and sends it to our own voice service (`tts/server.py`, `POST /stt`), where Whisper transcribes it on this computer. Each request carries the language from the tab, and Whisper gets a hint of common OPD words so they come out right. Transcripts are never logged.
 
 ### Understanding
 
@@ -208,7 +207,7 @@ The kiosk, staff screen and hall TV only need the hospital's own network. Bookin
 Before you do that:
 - Use a 6 to 8 digit staff PIN. The staff screen is reachable from the same address (5 wrong PINs lock it for a minute).
 - Anyone with the link can add a booking. There's no OTP or rate limit yet, so watch for junk bookings; staff can remove them with Done.
-- Speech-to-text on the phone still goes through Chrome (Google) unless Wispr Flow is on.
+- Speech-to-text on the phone goes through Chrome (Google) if the phone can't reach the voice service.
 
 
 

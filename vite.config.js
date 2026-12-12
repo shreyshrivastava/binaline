@@ -7,7 +7,7 @@ const TTS_URL = process.env.TTS_URL // Kokoro voice service; without it the brow
 const proxy = {
   '/api': { target: process.env.API_URL || 'http://localhost:3031', changeOrigin: true }, // queue server (server/index.mjs)
   ...(OLLAMA_URL && { '/ollama': { target: OLLAMA_URL, changeOrigin: true, rewrite: (p) => p.replace(/^\/ollama/, '') } }),
-  ...(TTS_URL && { '/tts': { target: TTS_URL, changeOrigin: true }, '/stt': { target: TTS_URL, changeOrigin: true } }), // voice service also proxies Wispr Flow
+  ...(TTS_URL && { '/tts': { target: TTS_URL, changeOrigin: true }, '/stt': { target: TTS_URL, changeOrigin: true } }), // voice service also does speech-to-text
 }
 
 export default defineConfig({

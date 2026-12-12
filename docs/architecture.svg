@@ -12,14 +12,6 @@
 <text x="58" y="417" font-size="16" font-weight="500" fill="#4b5f5a" text-anchor="start">or English</text>
 <text x="58" y="442" font-size="16" font-weight="500" fill="#4b5f5a" text-anchor="start">Can also type</text>
 <text x="350" y="120" font-size="24" font-weight="800" fill="#075e54" text-anchor="start">1  Listen</text>
-<polygon points="350,170 376,154 676,154 650,170" fill="#e6ebe9" stroke="#0b3d36" stroke-opacity=".25"/>
-<polygon points="650,170 676,154 676,284 650,300" fill="#cfd8d5" stroke="#0b3d36" stroke-opacity=".25"/>
-<rect x="350" y="170" width="300" height="130" rx="6" fill="#f4f6f5" stroke="#0b3d36" stroke-opacity=".25"/>
-<text x="368" y="204" font-size="21" font-weight="800" fill="#4b5f5a" text-anchor="start">Wispr Flow API</text>
-<text x="368" y="232" font-size="16" font-weight="500" fill="#6b7c78" text-anchor="start">Optional: needs an API key</text>
-<text x="368" y="257" font-size="16" font-weight="500" fill="#6b7c78" text-anchor="start">and internet</text>
-<rect x="508" y="260" width="130" height="26" rx="13" fill="#ffffff" stroke="#0b3d36" stroke-opacity=".2"/>
-<text x="573.0" y="278" font-size="13" font-weight="800" fill="#043f38" text-anchor="middle">IF KEY SET</text>
 <polygon points="350,360 376,344 676,344 650,360" fill="#128c7e" stroke="#0b3d36" stroke-opacity=".25"/>
 <polygon points="650,360 676,344 676,484 650,500" fill="#043f38" stroke="#0b3d36" stroke-opacity=".25"/>
 <rect x="350" y="360" width="300" height="140" rx="6" fill="#075e54" stroke="#0b3d36" stroke-opacity=".25"/>
@@ -34,8 +26,6 @@
 <text x="368" y="594" font-size="21" font-weight="800" fill="#4b5f5a" text-anchor="start">Chrome&#x27;s recogniser</text>
 <text x="368" y="622" font-size="16" font-weight="500" fill="#6b7c78" text-anchor="start">Last resort if the voice</text>
 <text x="368" y="647" font-size="16" font-weight="500" fill="#6b7c78" text-anchor="start">service is down</text>
-<line x1="500" y1="300" x2="500" y2="352" stroke="#c2410c" stroke-width="3" stroke-dasharray="8 7" marker-end="url(#warn)"/>
-<text x="512" y="334" font-size="14" font-weight="700" fill="#c2410c" text-anchor="start">error or no internet</text>
 <line x1="500" y1="500" x2="500" y2="552" stroke="#c2410c" stroke-width="3" stroke-dasharray="8 7" marker-end="url(#warn)"/>
 <text x="512" y="534" font-size="14" font-weight="700" fill="#c2410c" text-anchor="start">service down</text>
 <line x1="280" y1="415" x2="342" y2="430" stroke="#075e54" stroke-width="3" marker-end="url(#ok)"/>
@@ -107,5 +97,5 @@
 <line x1="1620" y1="300" x2="1620" y2="372" stroke="#075e54" stroke-width="3" marker-end="url(#ok)"/>
 <line x1="1650" y1="300" x2="1650" y2="562" stroke="#075e54" stroke-width="3" marker-end="url(#ok)"/>
 <rect x="40" y="790" width="1720" height="70" rx="35" fill="#075e54"/>
-<text x="900.0" y="834" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Everything runs on one computer. No cloud, no per-patient cost. Internet is used only if Wispr Flow is switched on.</text>
+<text x="900.0" y="834" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle">Everything runs on one computer. No cloud, no per-patient cost. No internet needed.</text>
 </svg>
