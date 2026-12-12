@@ -573,3 +573,13 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   console.log(!miss.length ? `GUARDRAILS 3 LANGUAGES PASS (${C.length})` : `GUARDRAILS 3 LANGUAGES FAIL ${JSON.stringify(miss)}`);
   if (miss.length) process.exitCode = 1;
 }
+
+// Everyday words for a complaint: "gudgud", "latrine patli", "peshab mein jalan", "jhunjhuni"
+{
+  const { turn, newSession } = await import('./engine.js');
+  const want = [['hi', 'पेट में गुड़गुड़ हो रहा है', 'stomach'], ['hinglish', 'pet mein gudgud ho raha hai', 'stomach'], ['hinglish', 'latrine patli aa rahi hai', 'stomach'],
+    ['hinglish', 'peshab mein jalan', 'urine'], ['hinglish', 'haath pair mein jhunjhuni', 'weakness'], ['hinglish', 'pet kharab hai', 'stomach'], ['hinglish', 'gala baith gaya', 'throat']];
+  const bad = want.filter(([l, t, k]) => !turn(newSession(l), t).f.symptoms.includes(k));
+  console.log(!bad.length ? 'SLANG PASS' : `SLANG FAIL ${JSON.stringify(bad)}`);
+  if (bad.length) process.exitCode = 1;
+}
