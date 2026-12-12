@@ -14,7 +14,7 @@ if errorlevel 1 (
 :docker_ok
 
 for /f %%a in ('powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq 'Dhcp' } | Select-Object -First 1).IPAddress"') do set HOST_IP=%%a
-docker compose up -d || (echo Could not start Bina Line. & pause & exit /b 1)
+docker compose up -d --build || (echo Could not start Bina Line. & pause & exit /b 1)
 
 echo Waiting for the app (the first start downloads the AI models and can take several minutes)...
 :wait

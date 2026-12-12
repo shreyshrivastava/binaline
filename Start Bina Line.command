@@ -14,19 +14,26 @@ if ! docker info >/dev/null 2>&1; then
   docker info >/dev/null 2>&1 || { echo "Docker did not start. Open Docker Desktop yourself, then double-click this file again."; read -r -p "Press Enter to close."; exit 1; }
 fi
 
+export PORT="${PORT:-3000}"
+# Another program on the port would answer the wait below and open the wrong app
+if ! docker compose ps -q web 2>/dev/null | grep -q . && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "Port $PORT is already used by another program ($(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN | awk 'NR==2{print $1}')). Close it, then double-click this file again."
+  read -r -p "Press Enter to close." ; exit 1
+fi
+
 IP=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
 export HOST_IP="$IP"
-HOST_IP="$IP" docker compose up -d || { echo "Could not start Bina Line."; read -r -p "Press Enter to close."; exit 1; }
+HOST_IP="$IP" docker compose up -d --build || { echo "Could not start Bina Line."; read -r -p "Press Enter to close."; exit 1; }
 
 echo "Waiting for the app (the first start downloads the AI models and can take several minutes)..."
-until curl -s -o /dev/null http://localhost:3000; do sleep 3; done
+until curl -s -o /dev/null http://localhost:$PORT; do sleep 3; done
 
-open -a "Google Chrome" "http://localhost:3000/#staff" 2>/dev/null || open "http://localhost:3000/#staff"
+open -a "Google Chrome" "http://localhost:$PORT/#staff" 2>/dev/null || open "http://localhost:$PORT/#staff"
 echo
 echo "Bina Line is running."
-echo "  Kiosk (this computer):  http://localhost:3000"
-[ -n "$IP" ] && echo "  Staff phone:            http://$IP:3000/#staff"
-[ -n "$IP" ] && echo "  Hall TV:                http://$IP:3000/#display"
+echo "  Kiosk (this computer):  http://localhost:$PORT"
+[ -n "$IP" ] && echo "  Staff phone:            http://$IP:$PORT/#staff"
+[ -n "$IP" ] && echo "  Hall TV:                http://$IP:$PORT/#display"
 echo
 read -r -p "Press Enter to stop Bina Line at the end of the day. " _
 docker compose down
