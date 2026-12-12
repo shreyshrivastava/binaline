@@ -80,6 +80,8 @@ Forgot the admin password? **Forgot the admin password?** on the staff login tak
 
 **Seva never names a diagnosis or a medicine.** Every token card says, in the patient's language, that this is not a medical check and to tell staff if they feel worse.
 
+The standards and rules we followed (NIST passwords, CERT-In, DPDP, medical safety) are listed on one page in [docs/RULES.md](docs/RULES.md).
+
 ## What we measured
 
 **Speech-to-text.** On 60 real Hindi recordings from Google's FLEURS test set (4 CPU threads), the model we use, vasista22/whisper-hindi-small, got 9.1% of words wrong at 0.8 s per answer. Plain Whisper small got 40% wrong. FLEURS is read speech, so treat this as a best case for a noisy OPD.
