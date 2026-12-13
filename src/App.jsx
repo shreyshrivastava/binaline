@@ -1003,6 +1003,7 @@ function Dashboard({ hospital, onSaved, onLogout }) { // eslint-disable-line rea
           <span className="flex-1 min-w-0">
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="font-bold text-stone-900">{p.name}{p.age != null && `, ${p.age}`}{p.gender && ` ${p.gender}`}</span>
+              {p.urgency === 'amber' && p.status === 'waiting' && <span className="text-xs font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-400" title="Severe in their own words, 65+ or under 2, or pregnant">Priority</span>}
               {p.doctor && <span className="text-xs font-bold rounded-full px-2 py-0.5 bg-sky-50 text-sky-800 border border-sky-300">Dr {p.doctor}</span>}
               <span className={`text-xs font-bold rounded-full px-2 py-0.5 ${cls}`}>{label}</span>
               {p.age >= 65 && <span className="text-xs font-bold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-400">65+</span>}
