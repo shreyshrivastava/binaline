@@ -171,6 +171,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
   const [ticket, setTicket] = useState(null);
   const [typed, setTyped] = useState('');
   const [showLog, setShowLog] = useState(false); // voice stage by default; the full chat is one tap away
+  const [paused, setPaused] = useState(false);
   const [kbd, setKbd] = useState(false); // typing fallback for patients who can't speak; voice stays the default
   const [nameEdit, setNameEdit] = useState(null); // typed name correction at the read-back
   const [uiLang, setUiLang] = useState('hi'); // tab: hi | en | hinglish
@@ -339,9 +340,9 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
   const tapMic = () => { voiceMode.current = true; silenceTries.current = 0; mic(); };
   const silenceTries = useRef(0);
 
-  async function start(l = uiLang) { getSetup().then((h) => setHospital(h.depts)).catch(() => {}); voiceMode.current = true; silenceTries.current = 0; rec.current?.abort?.(); stopSpeaking(); const f = newSession(l); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; await binaSays(await greeting(l), l); listenNext(); }
+  async function start(l = uiLang) { setPaused(false); getSetup().then((h) => setHospital(h.depts)).catch(() => {}); voiceMode.current = true; silenceTries.current = 0; rec.current?.abort?.(); stopSpeaking(); const f = newSession(l); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; await binaSays(await greeting(l), l); listenNext(); }
   // Stop: no listening, no voice, back to the welcome screen. The next patient taps to start.
-  function idle() { voiceMode.current = false; rec.current?.abort?.(); stopSpeaking(); const f = newSession(uiLang); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; setLive(''); }
+  function idle() { setPaused(false); voiceMode.current = false; rec.current?.abort?.(); stopSpeaking(); const f = newSession(uiLang); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = []; setLive(''); }
   const pickLang = (l) => { setUiLang(l); start(l); }; // a tap on a tab also unlocks sound, so Seva greets in that language
 
   async function playDemo(lines) {
@@ -411,6 +412,13 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
           <button onClick={() => { voiceMode.current = false; rec.current?.abort?.(); handle('staff'); }} disabled={busy}
             className="shrink-0 min-h-[56px] px-5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-lg md:text-xl font-bold cursor-pointer disabled:opacity-60 flex items-center gap-2">
             <Alert className="w-6 h-6" />{T.talkStaff}
+          </button>
+        )}
+        {log.length > 0 && !ended && (
+          // presenter pause: Seva stops talking and listening until Continue, the conversation is kept
+          <button onClick={() => { if (paused) { setPaused(false); tapMic(); } else { setPaused(true); voiceMode.current = false; rec.current?.abort?.(); stopSpeaking(); } }}
+            aria-pressed={paused} className={`shrink-0 min-h-[56px] px-5 rounded-full text-lg md:text-xl font-bold cursor-pointer border-2 ${paused ? 'bg-[#075E54] border-[#075E54] text-white' : 'bg-white border-[#075E54] text-[#075E54]'}`}>
+            {paused ? ({ hi: '▶ जारी रखें', en: '▶ Continue', hinglish: '▶ Continue' }[lang] || '▶ Continue') : ({ hi: '⏸ रुकिए', en: '⏸ Pause', hinglish: '⏸ Ruko' }[lang] || '⏸ Pause')}
           </button>
         )}
         {log.length > 0 && !ended && (
