@@ -104,7 +104,9 @@ const SMALL = {
 // Not a hospital topic: never answered, by rules or by the LLM
 const OFFTOPIC = /\b(code|coding|program(ming)?|python|javascript|java|html|sql|website|app bana|homework|essay|poem|kavita|joke|chutkula|gaana|song|movie|film|cricket|match|score|politics|election|modi|rahul gandhi|stock|share market|bitcoin|crypto|weather|mausam|recipe|news|translate|math|calculate|capital of|president|prime minister)\b/;
 const DONT_KNOW = /\b(pata nahi|nahi pata|pata nai|maloom nahi|nahi maloom|malum nahi|don'?t know|do not know|no idea|not sure|samajh nahi)\b/;
-const NO = /\b(nahi|nahin|nai|na|galat|no|wrong|not correct)\b/;
+const NO = /\b(nahi|nahin|nai|na|galat|no|not|wrong|not correct)\b/;
+// "naam galat hai" at any point: the name was misheard, even after Seva moved on to the next question
+const NAME_WRONG = /\b(naam|name)\b.*\b(galat|wrong|sahi nahi|sahi nahin|theek nahi|theek nahin)\b|\bwrong name\b|\bgalat naam\b/;
 
 export const clean = (t) => toRoman(t || '').toLowerCase().replace(/[.,!?।-]/g, ' ').replace(/\s+/g, ' ').trim();
 export const wordCount = (t) => (clean(t) ? clean(t).split(' ').length : 0);
@@ -533,7 +535,9 @@ function turn0(prev, text, parsed = null) {
   }
   // Name correction by voice only: right after Seva repeats the name, "nahi" means the name was misheard.
   // Three tries by voice, then the patient types it (never loops, never needs staff).
-  if (prev.nameJust && NO.test(c) && !DONT_KNOW.test(c) && x.age == null && !x.duration && !x.symptoms.length && wordCount(c) <= 6) {
+  const nameWrong = s.f.name && NAME_WRONG.test(c);
+  if (nameWrong) x.name = null; // "naam galat hai" is not a name
+  if ((nameWrong || (prev.nameJust && NO.test(c))) && !DONT_KNOW.test(c) && x.age == null && !x.duration && !x.symptoms.length && wordCount(c) <= 6) {
     const L = SAY[s.lang], tries = (s.nameTries || 0) + 1;
     if (x.name) return { ...ask({ ...s, nameTries: tries, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })), say: `${L.nameEcho(x.name)} ${ask({ ...s, f: { ...s.f, name: x.name } }, nextMissing({ ...s.f, name: x.name })).say}`, nameJust: tries < 3 };
     if (tries > 2) return { ...s, nameTries: tries, prevName: s.f.name, stage: 'ask_name', f: { ...s.f, name: null }, say: L.nameType, event: 'type_name' }; // 3 misses: open the keyboard

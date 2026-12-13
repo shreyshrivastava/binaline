@@ -274,7 +274,9 @@ import { toSpeech } from './voice.js';
   const thrice = go('hi', ['teen din se bukhaar hai', 'Rames', 'nahi', 'Rakesh', 'nahi', 'Rajesh', 'nahi']); // 3 misses: type it
   const typedName = turn(thrice, 'Rajneesh Kumar');
   const thriceEn = go('en', ['fever for two days', 'Anil', 'no', 'Amil', 'no', 'Anit', 'no']);
-  const ageNo = go('hi', ['teen din se bukhaar hai', 'Ramesh', 'nahi pata']); // "don't know" is not a name complaint
+  const ageNo = go('hi', ['teen din se bukhaar hai', 'Ramesh', 'nahi pata']);
+  const notWord = go('hinglish', ['mujhe bukhaar hai', 'shresht shreevaastav', 'not']); // speech-to-text hears "no" as "not"
+  const lateFix = go('hinglish', ['mujhe bukhaar hai', 'shresht shreevaastav', 'not', 'Shrey', 'naam galat hai']); // after Seva moved on // "don't know" is not a name complaint
   const ok = consent && staff.event === 'asked_human'
     && echo.stage === 'ask_age' && /Ramesh ji, shukriya/.test(echo.say) && /umar/.test(echo.say)
     && fix.f.name === 'Ramesh' && fix.stage === 'ask_age' && /Ramesh ji/.test(fix.say)
@@ -283,7 +285,9 @@ import { toSpeech } from './voice.js';
     && thrice.event === 'type_name' && thrice.stage === 'ask_name' && /likh/.test(thrice.say) && !/karmchaari/.test(thrice.say)
     && typedName.f.name === 'Rajneesh Kumar' && typedName.stage === 'ask_age' && !typedName.nameJust && /Rajneesh Kumar ji, shukriya/.test(typedName.say) && !/nahin boliye/.test(typedName.say)
     && thriceEn.event === 'type_name' && /type it/.test(thriceEn.say)
-    && ageNo.f.name === 'Ramesh' && ageNo.stage !== 'ask_name';
+    && ageNo.f.name === 'Ramesh' && ageNo.stage !== 'ask_name'
+    && notWord.stage === 'ask_name' && !notWord.f.name
+    && lateFix.stage === 'ask_name' && !lateFix.f.name && !/Galat/i.test(lateFix.say.split('.')[0]);
   console.log(ok ? 'CONSENT + NAME FIX PASS' : `CONSENT + NAME FIX FAIL ${JSON.stringify([consent, staff.event, echo.stage, echo.say, fix.f.name, fix.stage, inline.f.name, twice.f, twice.say, thrice.event, thrice.say, typedName.f.name, typedName.say, thriceEn.event, ageNo.stage])}`);
 }
 
