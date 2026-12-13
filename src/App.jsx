@@ -257,7 +257,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
       const urgency = n.f.age >= 65 || n.f.age < 2 ? 'amber' : 'green';
       const r = await addPatient({ ...(home && { status: 'booked' }), name: n.f.name, age: n.f.age, gender: n.f.gender, doctor: n.f.doctor?.open ? n.f.doctor.name : null, symptoms: staffLine(n.f, said.current.join(' ')), dept: sm.dept, urgency, summary: `${n.f.name}, ${n.f.age}${sm.genderEn ? `, ${sm.genderEn}` : ''}: ${staffLine(n.f, said.current.join(' '))}${n.f.doctor ? ` Asked for Dr ${n.f.doctor.name}${n.f.doctor.open ? '.' : ' (not in today).'}` : n.f.doctorAsked ? ` Asked for Dr ${n.f.doctorAsked} (not on the hospital's list).` : ''}${n.f.gender === '?' ? ' GENDER NOT HEARD: please ask.' : ''} Patient said: "${said.current.join(' · ').slice(0, 500)}". Language: ${n.lang === 'en' ? 'English' : 'Hindi'}. Routed to ${sm.dept}. No emergency signs reported.${n.f.nameUnsure ? ' NAME NOT CONFIRMED: patient said it was misheard twice; please check.' : ''}` });
       if (!r) { await binaSays(n.lang === 'en' ? 'Sorry, I could not save your registration. Please go to the counter; staff will register you.' : 'Maaf kijiye, aapka registration save nahin ho paaya. Kripya counter par jaaiye, staff aapka registration kar denge.', n.lang); return; }
-      const t = { id: r.id, name: n.f.name, ahead: r.ahead, token: r.token, dept: r.dept, timeHi: fmtSlot(r.eta, Date.now(), 'hi'), timeEn: fmtSlot(r.eta, Date.now(), 'en'), lang: n.lang };
+      const t = { id: r.id, name: n.f.name, ahead: r.ahead, token: r.token, dept: r.dept, doctor: r.doctor, timeHi: fmtSlot(r.eta, Date.now(), 'hi'), timeEn: fmtSlot(r.eta, Date.now(), 'en'), lang: n.lang };
       setTicket(t);
       voiceMode.current = false; // booking done: say goodbye and stop listening
       await binaSays(SAY[n.lang].token(t) + (home ? ' ' + HOME[n.lang].arrive : '') + ' ' + SAY[n.lang].bye, n.lang);
@@ -486,6 +486,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
               <p className="text-xl font-semibold text-stone-500">{T.yourToken}</p>
               <p className="display-num text-[7rem] md:text-[9rem] [@media(max-height:820px)]:text-[5.5rem] leading-none font-black text-[#075E54]" data-testid="token">{ticket.token}</p>
               <p className="text-2xl font-bold text-[#128C7E]" data-testid="dept">{lang === 'hi' ? toHindiScript(DEPT_HI[ticket.dept] || ticket.dept) : ticket.dept}</p>
+              {ticket.doctor && <p className="text-xl font-semibold text-stone-700" data-testid="doctor">{lang === 'hi' ? `डॉक्टर: ${ticket.doctor.split(' ').map(nameToDeva).join(' ')}` : `Doctor: Dr ${ticket.doctor}`}</p>}
               {nameEdit == null ? (
                 <p className="text-xl mt-2 flex items-center justify-center gap-2 flex-wrap" data-testid="ticket-name">
                   {lang === 'hi' ? ticket.name.split(' ').map(nameToDeva).join(' ') : ticket.name}
@@ -1142,6 +1143,42 @@ function Display() {
   );
 }
 
+// Patients check their own place in line by token number; uses the hall TV's data, which has no names
+const WAIT = ['waiting', 'booked', 'help', 'emergency'];
+export const trackInfo = (q, token) => {
+  const me = q.find((p) => String(p.token) === String(token).trim());
+  if (!me) return { found: false };
+  const ahead = WAIT.includes(me.status) ? q.filter((p) => p.dept === me.dept && WAIT.includes(p.status) && p.at < me.at).length : 0;
+  return { found: true, dept: me.dept, status: me.status, ahead };
+};
+
+function Track() {
+  const q = useQueue();
+  const [token, setToken] = useState(new URLSearchParams(location.search).get('t') || '');
+  const t = token && trackInfo(q, token);
+  const [doc, setDoc] = useState(null);
+  useEffect(() => { setDoc(null); if (token) fetch(`/api/track?t=${token}`).then((r) => r.json()).then((d) => setDoc(d.doctor)).catch(() => {}); }, [token, t?.found]);
+  const big = 'text-6xl font-black text-[#075E54]';
+  return (
+    <div className="min-h-dvh flex flex-col items-center gap-6 p-8 text-center">
+      <h2 className="text-3xl font-extrabold">अपना टोकन देखें · Track your token</h2>
+      <label className="text-xl font-semibold" htmlFor="tok">टोकन नंबर · Token number</label>
+      <input id="tok" inputMode="numeric" value={token} onChange={(e) => setToken(e.target.value.replace(/\D/g, ''))}
+        className="text-5xl font-black text-center w-48 min-h-[72px] rounded-2xl border-2 border-[#128C7E] bg-white" />
+      {t && (!t.found
+        ? <p className="text-2xl" role="status">यह टोकन आज की लाइन में नहीं है · This token isn't in today's queue</p>
+        : <div className="bg-white rounded-3xl shadow p-8 flex flex-col gap-3" role="status" aria-live="polite">
+            <p className="text-2xl">{toHindiScript(t.dept)} · {t.dept}</p>
+            {doc && <p className="text-xl font-semibold">डॉक्टर {doc.split(' ').map(nameToDeva).join(' ')} · Dr {doc}</p>}
+            {t.status === 'called' ? <p className={big}>अभी आइए · Please come now</p>
+              : t.status === 'done' ? <p className="text-3xl font-bold">आपकी बारी हो चुकी है · Your turn is over</p>
+              : <><p className={big}>{t.ahead}</p><p className="text-2xl">आपसे आगे · {t.ahead === 1 ? 'person' : 'people'} ahead of you</p></>}
+          </div>)}
+      <p className="text-stone-500">अपने-आप बदलता है, आपका नाम नहीं दिखता · Updates by itself. No name or personal details are shown.</p>
+    </div>
+  );
+}
+
 export default function App() {
   const [tab, setTab] = useState(location.hash.slice(1) || 'patient');
   useEffect(() => { getSetup().then((h) => { setHospital(h.depts); if (h.needed) setTab('staff'); }).catch(() => {}); }, []); // departments and doctors; a fresh install opens on the setup screen, whichever address was typed
@@ -1160,7 +1197,7 @@ export default function App() {
           <button className={`px-4 min-h-[44px] rounded-full font-semibold hidden sm:block ${tab === 'display' ? 'bg-[#075E54] text-white' : 'bg-[#e7f6ee] text-[#075E54]'}`} onClick={() => setTab('display')}>Display</button>
         </nav>
       </header>}
-      {tab === 'patient' || tab === 'home' ? <Patient full={!nav} home={tab === 'home'} /> : tab === 'display' ? <Display /> : <StaffGate />}
+      {tab === 'patient' || tab === 'home' ? <Patient full={!nav} home={tab === 'home'} /> : tab === 'display' ? <Display /> : tab === 'track' ? <Track /> : <StaffGate />}
     </div>
   );
 }

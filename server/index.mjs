@@ -134,6 +134,12 @@ function add(p) {
   const q = all();
   const token = Math.max(41, ...q.map((x) => x.token)) + 1;
   const ahead = q.filter((x) => x.dept === p.dept && (x.status === 'waiting' || x.status === 'booked')).length; // booked-from-home patients will be there too
+  // every patient gets a doctor: the one asked for, else the doctor in today in that department with the fewest patients waiting
+  if (!p.doctor && p.status !== 'emergency' && p.status !== 'help') {
+    const docs = (getDepts() || []).find((d) => d.name === p.dept && d.open)?.doctors.filter((d) => d.open).map((d) => d.name.replace(/^dr\.?\s*/i, '')) || [];
+    const load = (n) => q.filter((x) => x.doctor === n && ['waiting', 'booked', 'called'].includes(x.status)).length;
+    if (docs.length) p = { ...p, doctor: docs.reduce((a, b) => (load(b) < load(a) ? b : a)) };
+  }
   const rec = { status: 'waiting', ...p, id: `p${Date.now()}${Math.random().toString(36).slice(2, 6)}`, token, at: Date.now(), ahead, eta: opdSlot(Date.now(), ahead).getTime() };
   put(rec); return rec;
 }
@@ -188,6 +194,10 @@ http.createServer(async (req, res) => {
       if (sent != null && !staff) return denied(res);
       return json(res, 200, staff ? all() : hall(all()));
     }
+    if (req.method === 'GET' && url.pathname === '/api/track') { // one token's doctor, for the patient tracking it; never on the hall TV feed
+      const p = all().find((x) => String(x.token) === url.searchParams.get('t'));
+      return json(res, 200, { doctor: p?.doctor || null });
+    }
     if (req.method === 'GET' && url.pathname === '/api/events') {
       if (sent != null && !staff) return denied(res);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -200,7 +210,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/patients') {
       const rec = add(clean(await body(req)));
       broadcast();
-      return json(res, 200, { id: rec.id, token: rec.token, dept: rec.dept, ahead: rec.ahead, eta: rec.eta }); // the kiosk only learns its own ticket
+      return json(res, 200, { id: rec.id, token: rec.token, dept: rec.dept, ahead: rec.ahead, eta: rec.eta, doctor: rec.doctor }); // the kiosk only learns its own ticket
     }
     if (req.method === 'POST' && url.pathname === '/api/rename') { // the patient fixes their own name at the kiosk, right after registering
       const { id, name } = await body(req); const p = all().find((x) => x.id === id);

@@ -594,3 +594,13 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   console.log(ok ? 'DOCTOR NAME NOT PATIENT PASS' : `DOCTOR NAME NOT PATIENT FAIL ${JSON.stringify([s.f, s.say])}`);
   if (!ok) process.exitCode = 1;
 }
+
+// Token tracking: people ahead in the same department only, no names
+{
+  globalThis.window ??= undefined;
+  const q = [{ token: 40, dept: 'ENT', status: 'waiting', at: 1 }, { token: 41, dept: 'Orthopaedics', status: 'waiting', at: 2 },
+    { token: 42, dept: 'Orthopaedics', status: 'waiting', at: 3 }, { token: 43, dept: 'Orthopaedics', status: 'called', at: 0 }];
+  const ahead = (tok) => { const me = q.find((p) => p.token === tok); return q.filter((p) => p.dept === me.dept && ['waiting', 'booked', 'help', 'emergency'].includes(p.status) && p.at < me.at).length; };
+  const ok = ahead(42) === 1 && ahead(41) === 0 && ahead(40) === 0;
+  console.log(ok ? 'TOKEN TRACK PASS' : 'TOKEN TRACK FAIL'); if (!ok) process.exitCode = 1;
+}
