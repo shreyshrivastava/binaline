@@ -275,6 +275,12 @@ import { toSpeech } from './voice.js';
   const typedName = turn(thrice, 'Rajneesh Kumar');
   const thriceEn = go('en', ['fever for two days', 'Anil', 'no', 'Amil', 'no', 'Anit', 'no']);
   const ageNo = go('hi', ['teen din se bukhaar hai', 'Ramesh', 'nahi pata']);
+  const seevar = go('hinglish', ['mujhe doctor poochha se baat karni hai', 'seevar']); // misheard fever is a symptom, not a name
+  const addi = go('hinglish', ['mujhe addi mein dard ho raha hai']);
+  const engNum = go('hi', ['ghutne mein dard hai', 'Ramesh', 'tventi eteees']); // "ट्वेंटी एटीएस"
+  const trailA = go('hi', ['ghutne mein dard hai', 'Ramesh', 'atthaaeesa', 'purushon']); // "अट्ठाईसा", "पुरुषों"
+  const umarFix = go('hi', ['ghutne mein dard hai', 'Ramesh', 'aath', 'ladka', 'kal se', 'nahi, umar galat hai']);
+  const ejUmar = go('hi', ['ghutne mein dard hai', 'Ramesh', 'aath', 'ladka', 'kal se', 'nahi', 'ej umar', 'atthaaees']);
   const notWord = go('hinglish', ['mujhe bukhaar hai', 'shresht shreevaastav', 'not']); // speech-to-text hears "no" as "not"
   const lateFix = go('hinglish', ['mujhe bukhaar hai', 'shresht shreevaastav', 'not', 'Shrey', 'naam galat hai']); // after Seva moved on // "don't know" is not a name complaint
   const ok = consent && staff.event === 'asked_human'
@@ -286,6 +292,10 @@ import { toSpeech } from './voice.js';
     && typedName.f.name === 'Rajneesh Kumar' && typedName.stage === 'ask_age' && !typedName.nameJust && /Rajneesh Kumar ji, shukriya/.test(typedName.say) && !/nahin boliye/.test(typedName.say)
     && thriceEn.event === 'type_name' && /type it/.test(thriceEn.say)
     && ageNo.f.name === 'Ramesh' && ageNo.stage !== 'ask_name'
+    && !seevar.f.name && seevar.f.symptoms.includes('fever') && addi.f.symptoms.includes('bone')
+    && engNum.f.age === 28 && trailA.f.age === 28 && trailA.f.gender === 'M'
+    && umarFix.stage === 'ask_age' && umarFix.f.age == null && umarFix.f.name === 'Ramesh'
+    && ejUmar.f.name === 'Ramesh' && ejUmar.f.age === 28 && !ejUmar.f.child && ejUmar.stage === 'confirm'
     && notWord.stage === 'ask_name' && !notWord.f.name
     && lateFix.stage === 'ask_name' && !lateFix.f.name && !/Galat/i.test(lateFix.say.split('.')[0]);
   console.log(ok ? 'CONSENT + NAME FIX PASS' : `CONSENT + NAME FIX FAIL ${JSON.stringify([consent, staff.event, echo.stage, echo.say, fix.f.name, fix.stage, inline.f.name, twice.f, twice.say, thrice.event, thrice.say, typedName.f.name, typedName.say, thriceEn.event, ageNo.stage])}`);

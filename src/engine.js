@@ -9,7 +9,7 @@ export const DEPTS =['General Medicine', 'Paediatrics', 'Orthopaedics', 'ENT', '
 
 // symptom key -> [regex of spelling variants, dept, hindi label, english label]
 const SYMPTOMS = [
-  ['fever', /bukh?aa?r|bukhar|fever|f[ei]+var|taap|tap hai|badan (bahut )?garam|sharir garam|kaa?n?p (raha|rahi)|thand (lag|se kaa?n?p)|ka?m?pa?ka?m?pa?[iy]|thand(i)? lag|jaa?da (lag|chadh)|thithur/, 'General Medicine', 'bukhaar', 'fever'],
+  ['fever', /bukh?aa?r|bukhar|fever|[fs][ei]+var|ph[ei]+var|taap|tap hai|badan (bahut )?garam|sharir garam|kaa?n?p (raha|rahi)|thand (lag|se kaa?n?p)|ka?m?pa?ka?m?pa?[iy]|thand(i)? lag|jaa?da (lag|chadh)|thithur/, 'General Medicine', 'bukhaar', 'fever'],
   ['headache', /\bhead\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?head|sa?r (me|mein|mai)?\s*(bhi )?(bahut |bohot |bohat |kaafi |thoda |tez |zyada )?dard|sir dard|headache|head pain|sar dukh|sa?r (phat|bhaari|bhari|ghoom|chakra)|maa?tha (dukh|phat|garam)/, 'General Medicine', 'sar dard', 'headache'],
   ['cough', /khaa?n?s[iy]|cough|khasi|balgam|\bkaph\b|\bkaf\b/, 'General Medicine', 'khaansi', 'cough'],
   ['tooth', /\b(tooth|teeth)\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|daa?n?t (me|mein|mai)? ?(bahut )?(dard|dukh)|daa?nt dard|daad (me|mein)? ?dard|toothache|tooth ?pain|masoo?(d|r)e? ?(me|mein)? ?(dard|sujan|khoon)/, 'General Medicine', 'daant dard', 'toothache'],
@@ -19,7 +19,7 @@ const SYMPTOMS = [
   ['weakness', /kama?zori|weakness|thakan|\btired\b|badan (toot|tut|dukh)|ang ang|jaa?n (nahi|nai) (hai|reh|rah)|dum (nahi|nai)|haa?la?t (kharaa?b|jhara?jhar|patli)|jhara? ?jhar|nidhaal|jhunjhun\w*|\bsunn\b|numb|dizz|chakk?a?r (aa|aa?a raha|aa rahe)/, 'General Medicine', 'kamzori', 'weakness'],
   ['knee', /ghutn|ghutan|knee/, 'Orthopaedics', 'ghutne mein dard', 'knee pain'],
   ['back', /\bkamar\b|\b(peet|pith|pit|peith|peetha) (me|mein|mai|pe|par)? ?(bahut |bohot |thoda )?dard|back ?pain|backache|\bback\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?(lower |upper )?back|\bpeeth\b|kamar (akad|lachak)/, 'Orthopaedics', 'kamar dard', 'back pain'],
-  ['bone', /haddi|bone|fracture|gardan|kandh[ae]|\btaang|\b(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)|(haath|pair|hath|ungli|bazu) (toot|tut)|toot gay|tut gay|moch|sprain|joint|\bjod\b|nas (chadh|khinch)|nase?en chadh/, 'Orthopaedics', 'haddi/jod mein dard', 'bone/joint pain'],
+  ['bone', /haddi|\baddi\b|bone|fracture|gardan|kandh[ae]|\btaang|\b(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)\b.{0,15}(pain|ache|aching|hurts?|hurting|paining)|(pain|ache|aching|hurts?|hurting|paining) in (my |the )?(neck|shoulders?|legs?|arms?|hands?|wrists?|ankles?|elbows?|feet|foot)|(haath|pair|hath|ungli|bazu) (toot|tut)|toot gay|tut gay|moch|sprain|joint|\bjod\b|nas (chadh|khinch)|nase?en chadh/, 'Orthopaedics', 'haddi/jod mein dard', 'bone/joint pain'],
   ['fall', /gir ga|gir gay|\bfell\b|\bfall\b|\bfallen\b|\bslip/, 'Orthopaedics', 'girne se chot', 'injury from a fall'],
   ['ear', /\bkaa?n (me|mein|mai|se|dard)|\bkaan\b|\bears?\b|earache/, 'ENT', 'kaan mein dard', 'ear pain'],
   ['throat', /\bgala\b|\bgale\b|throat|gala (baith|kharaa?b)|nigal(ne)? (me|mein)/, 'ENT', 'gale mein dard', 'throat pain'],
@@ -143,10 +143,13 @@ export function nameSpell(n) {
 
 // The "LLM": transcript -> structured JSON
 // Words that can't be a name when a patient opens with 1 to 3 words (greetings, fillers, half-said complaints)
-const NOT_A_NAME = /\b(hai|hain|nahi|nahin|haan|ha|kya|mujhe|mera|meri|mere|dard|problem|takleef|taklif|theek|thik|pata|kuch|hello|hi|namaste|namaskar|ok|okay|sir|madam|doctor|please|bimar|bimaar|achha|accha|aata|aati|hota|hoti|lagta|lagti|raha|rahi|banti|ho|tha|thi|yes|no|thanks|thank|help|staff|bhai|didi|aunty|uncle|h+m+|u+m+|u+h+|a+h+|o+h+|e+r+m*|a+|arey?|abhi|bas|wo|woh|yeh|ye|not|sure|idea|know|dont|don|maloom|malum|samajh|nothing|maybe|shayad)\b/;
+const NOT_A_NAME = /\b(mahil\w*|purush\w*|female|male|aurat|aadmi|ladka|ladki|hai|hain|nahi|nahin|haan|ha|kya|mujhe|mera|meri|mere|dard|problem|takleef|taklif|theek|thik|pata|kuch|hello|hi|namaste|namaskar|ok|okay|sir|madam|doctor|please|bimar|bimaar|achha|accha|aata|aati|hota|hoti|lagta|lagti|raha|rahi|banti|ho|tha|thi|yes|no|thanks|thank|help|staff|bhai|didi|aunty|uncle|h+m+|u+m+|u+h+|a+h+|o+h+|e+r+m*|a+|arey?|abhi|bas|wo|woh|yeh|ye|not|sure|idea|know|dont|don|maloom|malum|samajh|nothing|maybe|shayad)\b/;
 
+// Speech-to-text writes English numbers in Hindi script ("ट्वेंटी एटीएस") or adds a trailing a ("अट्ठाईसा")
+const SPOKEN_NUM = [[/\bt[wv]?[ae]nti\b/g, 'twenty'], [/\bthart[iy]\b/g, 'thirty'], [/\bfort[iy]\b/g, 'forty'], [/\bfift[iy]\b/g, 'fifty'], [/\bsikst[iy]\b/g, 'sixty'],
+  [/\b(et[ie]+s?|eits?|eights)\b/g, 'eight'], [/\bat+h?aa?e+sa\b/g, 'athais']];
 export function extract(text, asking = null) {
-  const c = clean(text);
+  const c = SPOKEN_NUM.reduce((t, [r, w]) => t.replace(r, w), clean(text));
   const out = { name: null, age: null, symptoms: [], duration: null, language: detectLang(text), emergency: false, department: null, confidence: 0, child: false, advice: ADVICE.test(c) };
   out.emergency = EMERGENCY.some((r) => r.test(c));
 
@@ -203,8 +206,8 @@ export function extract(text, asking = null) {
   // Gender: said outright ("mahila hoon", "ladka hai"), or a complaint only women have. "lady doctor chahiye" is about the doctor.
   const g = c.replace(/\b(lady|ladies|mahila|female|male|purush|gents) (doctor|dr|daktar)\b/g, '');
   out.gender = /\b(anya|other|transgender|kinnar)\b/.test(g) ? 'O'
-    : /\b(mahila|aurat|stree|istri|female|femel|fimel|woman|lady|ladies|ladki|girl|beti|bachchi|bitiya|daughter)\b/.test(g) || out.symptoms.some((k) => k === 'pregnancy' || k === 'period') ? 'F'
-    : /\b(purush|aadmi|mard|male|mel|mil|meil|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
+    : /\b(mahil\w*|aurat|stree|istri|female|femel|fimel|woman|lady|ladies|ladki|girl|beti|bachchi|bitiya|daughter)\b/.test(g) || out.symptoms.some((k) => k === 'pregnancy' || k === 'period') ? 'F'
+    : /\b(purush\w*|aadmi|mard|male|mel|mil|meil|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
     : asking === 'gender' && /^(f|female)$/.test(g) ? 'F' : null;
 
   if (out.name && /^(h+m+|u+m+|a+h*|o+h*|e+h*|ha+n*|hu+|uh+|er+|mm+|ji|haa?n ji|kya|ok|okay|hello|hi)$/i.test(out.name.trim())) out.name = null; // fillers and noise are not names
@@ -474,7 +477,7 @@ function absorb(s, x) {
   if (x.gender && !s.f.gender) s.f.gender = x.gender;
   if (x.duration && !s.f.duration) s.f.duration = x.duration;
   for (const k of x.symptoms) if (!s.f.symptoms.includes(k)) s.f.symptoms.push(k);
-  s.f.child = s.f.child || x.child;
+  s.f.child = x.age != null ? x.age < 14 : s.f.child || x.child; // a corrected age (8 → 28) also undoes "child"
   return !!got;
 }
 
@@ -545,6 +548,9 @@ function turn0(prev, text, parsed = null) {
   }
   if (x.symptoms.length && UNSURE.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].unsure, event: 'unsure' };
   // Complaint changed: one correction is fine; a second change means the patient is unsure -> human
+  // "bukhaar nahi, khaansi hai": only what comes after the "nahi" is the symptom
+  const neg = c.match(/^(.*?)\b(nahi|nahin|nai|not|no)\b[ ,]*(.+)$/);
+  if (neg && extract(neg[1]).symptoms.length) { const after = extract(neg[3]).symptoms; if (after.length) x.symptoms = after; }
   const changes = x.symptoms.length && s.f.symptoms.length && x.symptoms.some((k) => !s.f.symptoms.includes(k)) && !(ALSO.test(c) && !NO.test(c) && !SWITCH.test(c)) && (s.stage === 'correct' || s.stage === 'confirm' || SWITCH.test(c) || NO.test(c));
   if (changes) {
     if (s.switches) return { ...s, stage: 'help', say: SAY[s.lang].unsure, event: 'unsure' };
@@ -565,6 +571,10 @@ function turn0(prev, text, parsed = null) {
   if (x.advice && s.stage === 'intake') absorb(s, x);
   if (x.advice) return { ...s, say: `${SAY[s.lang].advice} ${ask(s, nextMissing(s.f)).say}` };
 
+  // "nahi, umar galat hai" or just "umar" after "kya galat hai?": ask that field again
+  const field = /\b(umar|umr|umra|age|ej|aayu)\b/.test(c) ? 'age' : /\b(naam|nam|name)\b/.test(c) ? 'name' : null;
+  if (field && ((s.stage === 'confirm' && NO.test(c)) || s.stage === 'correct') && x.age == null && !x.duration && !x.symptoms.length && !(field === 'name' && x.name && !NAME_WRONG.test(c)))
+    return ask({ ...s, f: { ...s.f, [field]: null } }, field);
   if (s.stage === 'confirm') {
     if (NO.test(c) && !x.name && x.age == null && !x.duration && !x.symptoms.length) return { ...s, stage: 'correct', say: SAY[s.lang].whatWrong };
     if (YES.test(c)) return { ...s, stage: 'done', fails: 0, event: 'register' };
