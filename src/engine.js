@@ -246,7 +246,7 @@ export const SAY = {
     vision: 'Sir dard ke saath dhundhla dikhna ho, to staff aapko pehle dekhenge. Main karmchaari ko bula rahi hoon.',
     readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} saal, ${f.symptomsHi} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
     bye: 'Dhanyavaad, aapka din shubh ho.',
-    token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein. Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna number dekhte rahiye.`,
+    token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein${t.doctor ? `, doctor ${t.doctor} ke paas` : ''}.${whereSay(t.where, 'hi')} Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna number dekhte rahiye.`,
   },
   en: {
     greet: "Namaste, I'm Seva, here to help with your booking. Your voice is not recorded. What's troubling you?",
@@ -277,7 +277,7 @@ export const SAY = {
     vision: "With a headache and blurred vision, a staff member should see you first. I'm calling one now.",
     readback: (f) => `${f.name}, ${f.genderEn ? f.genderEn + ', ' : ''}${f.age}, ${f.symptomsEn} ${/^(since|for)\b/i.test(f.duration) ? '' : 'for '}${f.duration}. Is that right?`,
     bye: 'Thank you, take care.',
-    token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Watch for your number on the screen.`,
+    token: (t) => `Your token is ${t.token}, for ${t.dept}${t.doctor ? `, with Doctor ${t.doctor}` : ''}.${whereSay(t.where, 'en')} Please come around ${t.timeEn}. Watch for your number on the screen.`,
   },
   hinglish: {
     greet: 'Namaste, main Seva hoon, aapki booking mein help karne ke liye. Aapki awaaz record nahin kari jaati. Bataiye, aapko kya problem hai? Apni language mein boliye.',
@@ -308,7 +308,7 @@ export const SAY = {
     vision: 'Headache ke saath blurred vision ho, to staff aapko pehle dekhenge. Main staff ko bula rahi hoon.',
     readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} years, ${f.symptomsMix} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
     bye: 'Dhanyavaad, aapka din shubh ho.',
-    token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein. Around ${t.timeHi} aaiye. Screen par apna number check karte rahiye.`,
+    token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein${t.doctor ? `, Doctor ${t.doctor} ke paas` : ''}.${whereSay(t.where, 'hinglish')} Around ${t.timeHi} aaiye. Screen par apna number check karte rahiye.`,
   },
 };
 
@@ -322,6 +322,26 @@ export function newSession(lang) {
 // The hospital's own departments and doctors, set from Settings: [{ name, open, doctors: [{ name, open }] }]. null = every department open.
 let HOSP = null;
 export const setHospital = (d) => { HOSP = Array.isArray(d) && d.length ? d : null; };
+// Who can't wait long: severe in their own words, very old or very young, or pregnant. Amber goes ahead of green in the department's queue.
+const SEVERE = /\b(bahut|bohot|bahot|bohut|tez|zyada|jyada|severe|very bad|unbearable|asahniy|sahan nahi|sehan nahi|bardasht nahi|high fever|10[2-5])\b/;
+export function priority(f, said = '') {
+  if (f.age != null && (f.age >= 65 || f.age < 2)) return 'amber';
+  if ((f.symptoms || []).includes('pregnancy')) return 'amber';
+  return SEVERE.test(clean(said)) ? 'amber' : 'green';
+}
+// Where a department sits, from the hospital's settings: { floor, room } or null
+export const deptWhere = (d) => { const x = HOSP?.find((h) => h.name === d); return x && (x.floor != null || x.room) ? { floor: x.floor ?? null, room: x.room || null } : null; };
+const FLOOR_HI = ['ground floor', 'pehli manzil', 'doosaree manzil', 'teesaree manzil', 'chauthee manzil', 'paanchavee manzil'];
+const FLOOR_EN = ['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor'];
+export function whereSay(w, lang) {
+  if (!w) return '';
+  const en = lang === 'en';
+  const f = w.floor == null ? '' : en ? (FLOOR_EN[w.floor] || `floor ${w.floor}`) : lang === 'hinglish' ? (FLOOR_EN[w.floor] || `floor ${w.floor}`) : (FLOOR_HI[w.floor] || `${w.floor} manzil`);
+  const r = w.room ? (en ? `room ${w.room}` : lang === 'hinglish' ? `room ${w.room}` : `kamra ${w.room}`) : '';
+  if (en) return ` Go to the ${[f, r].filter(Boolean).join(', ')}.`;
+  const x = `${[f && `${f} par`, r && `${r} mein`].filter(Boolean).join(', ')} jaaiye.`;
+  return ` ${x[0].toUpperCase()}${x.slice(1)}`;
+}
 export const deptOpen = (d) => !HOSP || HOSP.some((x) => x.name === d && x.open !== false);
 export const deptNames = () => [...new Set([...DEPTS, ...(HOSP || []).map((d) => d.name)])];
 const DOC = '(?:doctor|dr|daktar|dactar|doktar|doctar)';

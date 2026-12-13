@@ -28,11 +28,11 @@ try {
   assert.ok(full.some((p) => p.name === 'Test 1'), 'staff sees names');
 
   assert.equal((await post('/api/rename', { id: a.id, name: 'Test One' })).status, 200, 'patient fixes own name');
-  const depts = [{ name: 'General Medicine', open: true, doctors: [{ name: 'Dr. Anita Sharma', open: true }, { name: '', open: true }] }, { name: 'Dental', open: false }];
+  const depts = [{ name: 'General Medicine', open: true, floor: 1, room: '12', doctors: [{ name: 'Dr. Anita Sharma', open: true }, { name: '', open: true }] }, { name: 'Dental', open: false, floor: 99 }];
   assert.equal((await post('/api/op', { op: 'depts', depts })).status, 401, 'departments need the staff PIN');
   assert.equal((await post('/api/op', { op: 'depts', depts: [{ name: '' }] }, '9876')).status, 400, 'a department needs a name');
   assert.equal((await post('/api/op', { op: 'depts', depts }, '9876')).status, 200);
-  assert.deepEqual((await (await get('/api/setup')).json()).depts, [{ name: 'General Medicine', open: true, doctors: [{ name: 'Dr. Anita Sharma', open: true }] }, { name: 'Dental', open: false, doctors: [] }], 'kiosk reads departments and doctors; blank doctor dropped');
+  assert.deepEqual((await (await get('/api/setup')).json()).depts, [{ name: 'General Medicine', open: true, floor: 1, room: '12', doctors: [{ name: 'Dr. Anita Sharma', open: true }] }, { name: 'Dental', open: false, floor: null, room: null, doctors: [] }], 'kiosk reads departments, doctors, floor and room; blank doctor and bad floor dropped');
   const g = await (await post('/api/patients', { name: 'Geeta', age: 40, gender: 'F', doctor: 'Anita Sharma', dept: 'General Medicine' })).json();
   const gr = (await (await get('/api/queue', '9876')).json()).find((p) => p.id === g.id);
   assert.equal(gr.gender, 'F'); assert.equal(gr.doctor, 'Anita Sharma');
@@ -45,6 +45,16 @@ try {
   assert.deepEqual(skin.map((p) => p.status), ['booked', 'called'], 'call next skips a patient who has not arrived yet');
   assert.equal(skin[0].id, home.id);
   assert.equal((await post('/api/op', { op: 'endDay' }, '9876')).status, 200);
+  // urgent patients go ahead in their department; same urgency is first come first served
+  const g1 = await (await post('/api/patients', { name: 'Green 1', dept: 'Skin', urgency: 'green' })).json();
+  const g2 = await (await post('/api/patients', { name: 'Green 2', dept: 'Skin', urgency: 'green' })).json();
+  const am = await (await post('/api/patients', { name: 'Amber', dept: 'Skin', urgency: 'amber' })).json();
+  assert.equal(am.ahead, 0, 'an urgent patient has nobody ahead of the routine ones');
+  assert.equal((await (await get(`/api/track?t=${g2.token}`)).json()).ahead, 2, 'the urgent patient now counts as ahead of a routine one');
+  await post('/api/op', { op: 'callNext', dept: 'Skin' }, '9876');
+  assert.equal((await (await get('/api/queue', '9876')).json()).find((p) => p.status === 'called')?.id, am.id, 'call next takes the urgent patient first');
+  assert.equal((await (await get(`/api/track?t=${g1.token}`)).json()).ahead, 0);
+  await post('/api/op', { op: 'endDay' }, '9876');
   assert.equal((await (await get('/api/queue')).json()).length, 0, 'end day deletes every record');
 
   // automatic purge: records from an earlier day are gone when the server starts

@@ -42,7 +42,12 @@ const SEED = [
 const seed = () => SEED.map(([name, age, symptoms, dept, urgency], i) => ({ id: `seed${i}`, token: 20 + i, name, age, symptoms, dept, urgency,
   status: dept === 'Emergency' ? 'emergency' : 'waiting', at: Date.now() - (12 - i) * 60000, summary: `${name}, ${age ?? '?'} yrs. ${symptoms}. Registered by staff (sample data).` }));
 
-const all = () => db.prepare('SELECT rec FROM patients ORDER BY token').all().map((r) => JSON.parse(r.rec));
+// Queue order: urgent (red, then amber) first, then first come first served. callNext, the hall TV's "Next" and "ahead" all follow it.
+const RANK = { red: 0, amber: 1, green: 2 };
+const rank = (p) => RANK[p.urgency] ?? 2;
+const all = () => db.prepare('SELECT rec FROM patients ORDER BY token').all().map((r) => JSON.parse(r.rec)).sort((a, b) => rank(a) - rank(b) || a.token - b.token);
+const WAITING = ['waiting', 'booked'];
+const aheadOf = (q, me) => q.filter((x) => x.id !== me.id && x.dept === me.dept && WAITING.includes(x.status) && (rank(x) < rank(me) || (rank(x) === rank(me) && x.token < me.token))).length;
 const put = (p) => db.prepare('INSERT OR REPLACE INTO patients (id, token, rec) VALUES (?, ?, ?)').run(p.id, p.token, JSON.stringify(p));
 const wipe = () => db.exec('DELETE FROM patients');
 const today = () => new Date().toDateString();
@@ -77,7 +82,7 @@ const recoveryOk = (code) => {
 const getDepts = () => { try { return JSON.parse(getMeta('depts') || 'null'); } catch { return null; } };
 const cleanDepts = (d) => {
   if (!Array.isArray(d) || d.length > 30) return null;
-  const out = d.map((x) => ({ name: STR(x?.name, 40)?.trim(), open: x?.open !== false,
+  const out = d.map((x) => ({ name: STR(x?.name, 40)?.trim(), open: x?.open !== false, floor: Number.isInteger(x?.floor) && x.floor >= 0 && x.floor <= 20 ? x.floor : null, room: STR(x?.room, 10)?.trim() || null,
     doctors: (Array.isArray(x?.doctors) ? x.doctors.slice(0, 30) : []).map((doc) => ({ name: STR(doc?.name, 60)?.trim(), open: doc?.open !== false })).filter((doc) => doc.name) }));
   return out.every((x) => x.name) ? out : null;
 };
@@ -133,7 +138,7 @@ setInterval(purgeIfNewDay, 60_000).unref();
 function add(p) {
   const q = all();
   const token = Math.max(41, ...q.map((x) => x.token)) + 1;
-  const ahead = q.filter((x) => x.dept === p.dept && (x.status === 'waiting' || x.status === 'booked')).length; // booked-from-home patients will be there too
+  const ahead = aheadOf(q, { ...p, id: null, token: Infinity }); // booked-from-home patients will be there too; urgent ones go ahead
   // every patient gets a doctor: the one asked for, else the doctor in today in that department with the fewest patients waiting
   if (!p.doctor && p.status !== 'emergency' && p.status !== 'help') {
     const docs = (getDepts() || []).find((d) => d.name === p.dept && d.open)?.doctors.filter((d) => d.open).map((d) => d.name.replace(/^dr\.?\s*/i, '')) || [];
@@ -196,7 +201,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/track') { // one token's doctor, for the patient tracking it; never on the hall TV feed
       const p = all().find((x) => String(x.token) === url.searchParams.get('t'));
-      return json(res, 200, { doctor: p?.doctor || null });
+      return json(res, 200, { doctor: p?.doctor || null, ahead: p && WAITING.includes(p.status) ? aheadOf(all(), p) : null });
     }
     if (req.method === 'GET' && url.pathname === '/api/events') {
       if (sent != null && !staff) return denied(res);

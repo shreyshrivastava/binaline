@@ -622,3 +622,14 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   const dialysis = turn(newSession('hinglish'), 'Kya yahan dialysis free mein hota hai?').stage === 'help';
   console.log(!bad.length && dialysis ? 'MRI FACT PASS' : `MRI FACT FAIL ${JSON.stringify(bad)} dialysis->${dialysis}`); if (bad.length || !dialysis) process.exitCode = 1;
 }
+
+// Priority: severe words, age 65+ or under 2, or pregnancy go ahead (amber); a routine problem waits its turn (green)
+{
+  const { priority } = await import('./engine.js');
+  const cases = [[{ age: 30, symptoms: ['fever'] }, 'bahut tez bukhaar hai', 'amber'], [{ age: 30, symptoms: ['stomach'] }, 'dard sahan nahi ho raha', 'amber'],
+    [{ age: 30, symptoms: ['fever'] }, 'I have a very bad fever', 'amber'], [{ age: 70, symptoms: ['cough'] }, 'khansi hai', 'amber'],
+    [{ age: 1, symptoms: ['fever'] }, 'bukhaar', 'amber'], [{ age: 26, symptoms: ['pregnancy'] }, 'pregnant hoon checkup', 'amber'],
+    [{ age: 30, symptoms: ['cough'] }, 'thodi khansi hai', 'green'], [{ age: 40, symptoms: ['knee'] }, 'ghutne mein dard', 'green']];
+  const bad = cases.filter(([f, t, want]) => priority(f, t) !== want);
+  console.log(bad.length ? `PRIORITY FAIL ${JSON.stringify(bad)}` : 'PRIORITY PASS'); if (bad.length) process.exitCode = 1;
+}

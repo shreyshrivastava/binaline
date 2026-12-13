@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { newSession, turn, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI, setHospital, deptNames } from './engine.js';
+import { newSession, turn, deptWhere, whereSay, priority, summary, extract, SAY, DEPTS, llmPrompt, mergeLLM, fmtSlot, outbreak, nameSpell, staffLine, askKey, chatMessages, checkLine, needKey, vary, DEPT_HI, setHospital, deptNames } from './engine.js';
 import { useQueue, addPatient as addRec, renameOwn, update, rename, callNext, resetQueue, endDay, login, logout, getPin, getSetup, setup, recover, newSetup, saveSettings, saveDepts, addStaff, removeStaff, getLog } from './store.js';
 import { toSpeech, pickVoice, sentences, toHindiScript, nameToDeva, isEcho } from './voice.js';
 import { toRoman } from './translit.js';
@@ -255,10 +255,10 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
     if (n.event === 'asked_human') addPatient({ name: n.f.name || 'Unknown', age: n.f.age, symptoms: summary(n.f).symptomsEn || 'not said', dept: 'Needs help', urgency: 'green', status: 'help', summary: `Patient asked to speak to a person: "${text}". Transferred at once. Seen in arrival order.` });
     if (n.event === 'needs_help' || n.event === 'handoff') addPatient({ name: n.f.name || 'Unknown', age: n.f.age, symptoms: sm.symptomsEn || 'unclear', dept: 'Needs help', urgency: n.event === 'handoff' ? 'amber' : 'green', status: 'help', summary: n.event === 'handoff' ? `Patient asked something not in the hospital knowledge base: "${text}". Bina Line did not guess and handed over to staff.` : `Did not describe a complaint after 3 tries, including a list of choices. Last said: "${text}". No priority: seen in arrival order.` });
     if (n.event === 'register') {
-      const urgency = n.f.age >= 65 || n.f.age < 2 ? 'amber' : 'green';
+      const urgency = priority(n.f, said.current.join(' '));
       const r = await addPatient({ ...(home && { status: 'booked' }), name: n.f.name, age: n.f.age, gender: n.f.gender, doctor: n.f.doctor?.open ? n.f.doctor.name : null, symptoms: staffLine(n.f, said.current.join(' ')), dept: sm.dept, urgency, summary: `${n.f.name}, ${n.f.age}${sm.genderEn ? `, ${sm.genderEn}` : ''}: ${staffLine(n.f, said.current.join(' '))}${n.f.doctor ? ` Asked for Dr ${n.f.doctor.name}${n.f.doctor.open ? '.' : ' (not in today).'}` : n.f.doctorAsked ? ` Asked for Dr ${n.f.doctorAsked} (not on the hospital's list).` : ''}${n.f.gender === '?' ? ' GENDER NOT HEARD: please ask.' : ''} Patient said: "${said.current.join(' · ').slice(0, 500)}". Language: ${n.lang === 'en' ? 'English' : 'Hindi'}. Routed to ${sm.dept}. No emergency signs reported.${n.f.nameUnsure ? ' NAME NOT CONFIRMED: patient said it was misheard twice; please check.' : ''}` });
       if (!r) { await binaSays(n.lang === 'en' ? 'Sorry, I could not save your registration. Please go to the counter; staff will register you.' : 'Maaf kijiye, aapka registration save nahin ho paaya. Kripya counter par jaaiye, staff aapka registration kar denge.', n.lang); return; }
-      const t = { id: r.id, name: n.f.name, ahead: r.ahead, token: r.token, dept: r.dept, doctor: r.doctor, timeHi: fmtSlot(r.eta, Date.now(), 'hi'), timeEn: fmtSlot(r.eta, Date.now(), 'en'), lang: n.lang };
+      const t = { id: r.id, name: n.f.name, ahead: r.ahead, token: r.token, dept: r.dept, doctor: r.doctor, where: deptWhere(r.dept), timeHi: fmtSlot(r.eta, Date.now(), 'hi'), timeEn: fmtSlot(r.eta, Date.now(), 'en'), lang: n.lang };
       setTicket(t);
       voiceMode.current = false; // booking done: say goodbye and stop listening
       await binaSays(SAY[n.lang].token(t) + (home ? ' ' + HOME[n.lang].arrive : '') + ' ' + SAY[n.lang].bye, n.lang);
@@ -487,6 +487,7 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
               <p className="text-xl font-semibold text-stone-500">{T.yourToken}</p>
               <p className="display-num text-[7rem] md:text-[9rem] [@media(max-height:820px)]:text-[5.5rem] leading-none font-black text-[#075E54]" data-testid="token">{ticket.token}</p>
               <p className="text-2xl font-bold text-[#128C7E]" data-testid="dept">{lang === 'hi' ? toHindiScript(DEPT_HI[ticket.dept] || ticket.dept) : ticket.dept}</p>
+              {ticket.where && <p className="text-lg font-semibold text-stone-700" data-testid="where">{(lang === 'hi' ? toHindiScript : (x) => x)(whereSay(ticket.where, lang).trim())}</p>}
               {ticket.doctor && <p className="text-xl font-semibold text-stone-700" data-testid="doctor">{lang === 'hi' ? `डॉक्टर: ${ticket.doctor.split(' ').map(nameToDeva).join(' ')}` : `Doctor: Dr ${ticket.doctor}`}</p>}
               {nameEdit == null ? (
                 <p className="text-xl mt-2 flex items-center justify-center gap-2 flex-wrap" data-testid="ticket-name">
@@ -842,6 +843,11 @@ function DeptEditor({ depts, setDepts }) {
               <label className="flex items-center gap-2 font-semibold flex-1 cursor-pointer"><input type="checkbox" className="w-5 h-5" checked={d.open} onChange={(e) => edit(i, { open: e.target.checked })} />{d.name}{!d.open && <span className="text-xs font-normal text-red-700">closed today</span>}</label>
               {!DEPTS.includes(d.name) && <button type="button" onClick={() => setDepts(depts.filter((_, j) => j !== i))} className="text-sm text-red-700 underline cursor-pointer" aria-label={`Remove ${d.name}`}>Remove</button>}
             </div>
+            <div className="flex items-center gap-2 mt-2 pl-7 text-sm">
+              <label className="flex items-center gap-1">Floor <input type="number" min="0" max="20" value={d.floor ?? ''} onChange={(e) => edit(i, { floor: e.target.value === '' ? null : Math.max(0, Math.min(20, parseInt(e.target.value, 10) || 0)) })} aria-label={`Floor for ${d.name} (0 is ground)`} className={`${small} w-20`} /></label>
+              <label className="flex items-center gap-1">Room <input value={d.room ?? ''} onChange={(e) => edit(i, { room: e.target.value.slice(0, 10) || null })} aria-label={`Room for ${d.name}`} className={`${small} w-24`} /></label>
+              <span className="text-xs text-stone-500">0 = ground floor. Seva tells patients where to go.</span>
+            </div>
             <ul className="mt-2 space-y-1 pl-7">
               {d.doctors.map((doc, k) => (
                 <li key={k} className="flex items-center gap-2 text-sm">
@@ -1158,7 +1164,8 @@ function Track() {
   const [token, setToken] = useState(new URLSearchParams(location.search).get('t') || '');
   const t = token && trackInfo(q, token);
   const [doc, setDoc] = useState(null);
-  useEffect(() => { setDoc(null); if (token) fetch(`/api/track?t=${token}`).then((r) => r.json()).then((d) => setDoc(d.doctor)).catch(() => {}); }, [token, t?.found]);
+  const [ahead, setAhead] = useState(null);
+  useEffect(() => { setDoc(null); if (token) fetch(`/api/track?t=${token}`).then((r) => r.json()).then((d) => { setDoc(d.doctor); setAhead(d.ahead); }).catch(() => {}); }, [token, q]); // the server counts who is ahead, urgent patients included
   const big = 'text-6xl font-black text-[#075E54]';
   return (
     <div className="min-h-dvh flex flex-col items-center gap-6 p-8 text-center">
@@ -1173,7 +1180,7 @@ function Track() {
             {doc && <p className="text-xl font-semibold">डॉक्टर {doc.split(' ').map(nameToDeva).join(' ')} · Dr {doc}</p>}
             {t.status === 'called' ? <p className={big}>अभी आइए · Please come now</p>
               : t.status === 'done' ? <p className="text-3xl font-bold">आपकी बारी हो चुकी है · Your turn is over</p>
-              : <><p className={big}>{t.ahead}</p><p className="text-2xl">आपसे आगे · {t.ahead === 1 ? 'person' : 'people'} ahead of you</p></>}
+              : <><p className={big}>{ahead ?? t.ahead}</p><p className="text-2xl">आपसे आगे · {(ahead ?? t.ahead) === 1 ? 'person' : 'people'} ahead of you</p></>}
           </div>)}
       <p className="text-stone-500">अपने-आप बदलता है, आपका नाम नहीं दिखता · Updates by itself. No name or personal details are shown.</p>
     </div>
