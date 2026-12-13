@@ -64,7 +64,7 @@ Forgot the admin password? **Forgot the admin password?** on the staff login tak
 | Step | Normally | If that fails |
 |---|---|---|
 | Listen | Whisper on this computer: a Hindi-tuned model for Hindi and Hinglish, Whisper base.en for English | Voice service down: Chrome's recogniser |
-| Understand | Rules decide everything. Gemma 3 4B fills in details the rules missed and words the next question | Gemma off, slow or its line fails the check: rules and fixed lines |
+| Understand | Rules decide everything. Gemma 3 (4B) fills in details the rules missed and words the next question | Gemma off, slow or its line fails the check: rules and fixed lines |
 | Speak | Kokoro voice on this computer | Chrome's voice |
 | Queue | SQLite queue server, live to the staff screen and hall TV | Kiosk can't save: Seva sends the patient to the counter |
 
@@ -92,7 +92,7 @@ The standards and rules we followed (NIST passwords, CERT-In, DPDP, medical safe
 node eval/emergency.mjs ./emergency-heldout2.json
 ```
 
-**AI model.** Gemma 3 4B was the best balance of accuracy and speed of the models we tried, at about 0.6 s a line.
+**AI model.** Gemma 3 (4B) was the best balance of accuracy and speed of the models we tried, at about 0.6 s a line.
 
 ## Hardware
 
@@ -123,4 +123,4 @@ The test suites run in plain Node, then the queue server checks. They cover conv
 
 Code: MIT ([LICENSE](LICENSE)). Kokoro-82M, vasista22/whisper-hindi-small and the Qwen2.5 fallback model: Apache 2.0. Whisper base.en: MIT.
 
-Gemma 3 4B is under the [Gemma Terms of Use](https://gemma.ai/resources/terms/) ([NOTICE](NOTICE)). Its use policy bans unlicensed medical practice and automated healthcare decisions without a human. Bina Line stays clear of both: the model never diagnoses, advises or routes, and every registration goes to staff. A hospital that wants no use policy can set `OLLAMA_MODEL=qwen2.5:1.5b`. This is our reading, not legal advice.
+Gemma 3 (4B) is under the [Gemma Terms of Use](https://gemma.ai/resources/terms/) ([NOTICE](NOTICE)). Its use policy bans unlicensed medical practice and automated healthcare decisions without a human. Bina Line stays clear of both: the model never diagnoses, advises or routes, and every registration goes to staff. A hospital that wants no use policy can set `OLLAMA_MODEL=qwen2.5:1.5b`. This is our reading, not legal advice.
