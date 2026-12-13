@@ -652,7 +652,18 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
 {
   const { turn, newSession } = await import('./engine.js');
   const qs = [['hi', 'साँस तेज चल रही है'], ['hi', 'सांस तेज़ चल रही है'], ['hi', 'मेरी साँसें तेज़ चल रही हैं'], ['hi', 'साँस बहुत तेज चल रही है'],
-    ['hinglish', 'saans tej chal rahi hai'], ['hinglish', 'saansein jaldi jaldi chal rahi hain'], ['en', 'I am breathing very fast']];
+    ['hinglish', 'saans tej chal rahi hai'], ['hinglish', 'saansein jaldi jaldi chal rahi hain'], ['en', 'I am breathing very fast'],
+    ['hi', 'जांस तीर चल रही है'], ['hi', 'मेरी सांस दे चल रही है']]; // what Whisper actually wrote for clear speech
+  const fine = ['saans theek chal rahi hai', 'saans normal chal rahi hai'].filter((t) => turn(newSession('hinglish'), t).stage === 'emergency'); if (fine.length) { console.log('FAST BREATHING FALSE ALARM', fine); process.exitCode = 1; }
   const bad = qs.filter(([l, t]) => turn(newSession(l), t).stage !== 'emergency');
   console.log(bad.length ? `FAST BREATHING FAIL ${JSON.stringify(bad)}` : 'FAST BREATHING PASS'); if (bad.length) process.exitCode = 1;
+}
+
+// English tab: no Hinglish from the model; "Me and I" (misheard "My name is") is not a name
+{
+  const { checkLine, newSession, turn } = await import('./engine.js');
+  let bad = checkLine('Aapka naam kya hai?', 'en', 'name', 'fever') || !checkLine("What's your name, please?", 'en', 'name', 'fever');
+  let s = turn(newSession('en'), 'I have fever for two days'); s = turn(s, 'Me and I');
+  if (s.f.name) bad = true;
+  console.log(bad ? 'EN TAB FAIL ' + s.f.name : 'EN TAB PASS'); if (bad) process.exitCode = 1;
 }

@@ -10,7 +10,7 @@ The standards and design rules behind the app, on one page.
 
 ## Patient data and privacy
 - **DPDP Act 2023 and DPDP Rules 2025 (Rule 6).** Access is controlled, and an activity log records who called, moved or closed which token. The log keeps token numbers only, never names or complaints, and is kept for a year.
-- **Everything runs on one computer.** Speech-to-text, the voice and the AI model all run offline, and no patient data goes to the cloud.
+- **Everything runs on one computer.** Speech-to-text, the voice and the AI model all run offline, and no patient data goes to the cloud. The only exception is the backup: if the local voice service is down, Chrome's own recogniser and voice take over, and those need internet.
 - **Audio is not recorded.** Speech is transcribed and dropped, and Seva says so in her greeting.
 - **Patient records are wiped at the end of each day.**
 - **The hall TV shows token numbers and departments only,** never names.

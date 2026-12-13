@@ -348,8 +348,8 @@ function Patient({ full, home }) { // eslint-disable-line react/prop-types
   async function playDemo(lines) {
     voiceMode.current = false; rec.current?.abort?.();
     setBusy(true);
-    const f = newSession(); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = [];
-    await binaSays(await greeting('hi'), 'hi');
+    const f = newSession(uiLang); setS(f); sRef.current = f; setTicket(null); setLog([]); said.current = [];
+    await binaSays(await greeting(uiLang), uiLang); // follows the tab, so each language can be tested
     for (const line of lines) {
       for (let i = 1; i <= line.length; i += 3) { setLive(line.slice(0, i)); await new Promise((r) => setTimeout(r, 25)); }
       setLive(''); await handle(line);

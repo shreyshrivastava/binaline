@@ -1,4 +1,4 @@
-# Bina Line — UI design
+# Bina Line UI design
 
 Three screens, three users:
 
@@ -10,12 +10,12 @@ Three screens, three users:
 
 ## What we learned from research
 
-- **Government OPDs already use tokens on counter screens.** ABDM's *Scan & Share* (8,000+ facilities) sends the token to the patient's phone *and* shows it on screens at the counter, and cut registration queues from 30–40 min to 5–10 min. → Patients already understand "token number + screen". Bina Line keeps that model and adds a hall display. ([PIB](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2040877), [ABDM onboarding manual](https://abdm.gov.in/strapicms/uploads/ABDM_Scan_and_Share_Onboarding_Manual_18_01_2023_1_0600fe7747.pdf), [MoHFW](https://mohfw.gov.in/press-info/7476))
+- **Government OPDs already use tokens on counter screens.** ABDM's *Scan & Share* (8,000+ facilities) sends the token to the patient's phone *and* shows it on screens at the counter, and cut registration queues from 30 to 40 min to 5 to 10 min. Patients already understand "token number + screen". Bina Line keeps that model and adds a hall display. ([PIB](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2040877), [ABDM onboarding manual](https://abdm.gov.in/strapicms/uploads/ABDM_Scan_and_Share_Onboarding_Manual_18_01_2023_1_0600fe7747.pdf), [MoHFW](https://mohfw.gov.in/press-info/7476))
 - **Text-only screens fail first-time low-literacy users.** Medhi et al. (90 participants incl. India): use graphical cues, voice annotations, local language, simple navigation. ([Microsoft Research](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf))
 - **A "read aloud" button on every answer** helped low-literacy health workers in an Indian chatbot study. ([George Institute](https://cdn.georgeinstitute.org/sites/default/files/2025-05/AI-designs-Community-health-workers.pdf))
 - **Minimal, instructive, visual; don't paralyse with choices; light and fast on patchy networks.** ([SSIR](https://ssir.org/articles/entry/expanding_access_to_health_care_in_india_through_strong_mobile_design), [NextBillion](https://nextbillion.net/designing-digital-health-tools-for-last-mile-lessons-for-maximizing-connectivity-usability-trust))
 - **Queue dashboards:** one live view across departments, priority (urgent/elderly) visible, staff act on one queue at a time. ([Qminder](https://www.qminder.com/blog/dashboard-features-for-multi-department-workflows/), [OpenMRS queues](https://openmrs.atlassian.net/wiki/x/pgubAQ))
-- **Competitors** (Edesy, Caller.digital) are phone voice bots for private-hospital *appointments*; no walk-in screen, no hall display, no staff triage view. Our UI should look like a public-hospital front desk, not a call-centre product.
+- **Competitors** (Edesy, Caller.digital) are phone voice bots for private-hospital *appointments*; none has a walk-in screen, a hall display or a staff triage view. Our UI should look like a public-hospital front desk.
 
 ## Principles
 
@@ -40,8 +40,8 @@ Three screens, three users:
 | `page` | `#F0F2F5` | Staff / page background |
 
 - White text only on `brand-dark` (contrast ≥ 7:1). Never white on `brand` for body text (2:1).
-- Type: system font. Patient body 18 px min (`text-lg`), token number 88 px+. Staff body 14–16 px.
-- Touch targets ≥ 44 px; mic button 56–64 px.
+- Type: system font. Patient body 18 px min (`text-lg`), token number 88 px+. Staff body 14 to 16 px.
+- Touch targets ≥ 44 px; mic button 56 to 64 px.
 - Motion: only the listening pulse, wrapped in `motion-safe`.
 
 ## Patient screen
@@ -72,7 +72,7 @@ Three screens, three users:
 - **Read-aloud 🔊** on every Seva bubble.
 - **Listening state**: mic turns red and pulses, header says "sun rahi hai…", a "Boliye…" hint shows live text.
 - **Choice chips** carry a line icon (thermometer, bone, ear, eye…) so non-readers can pick. All icons are inline SVG, no emoji.
-- **Token card** answers the three questions patients ask: *which number, which department, how long*: shows people ahead and time.
+- **Token card** answers the three questions patients ask: *which number, which department, how long*. It shows the people ahead and the time.
 - Emergency: full red screen, unchanged.
 
 ## Staff screen
@@ -81,7 +81,7 @@ Three screens, three users:
 - **Outbreak banner** above everything when triggered.
 - **Emergency and Needs help pinned first**, full width, red / amber border.
 - **Department cards**: header with count and **Call next**; each patient row shows token (big), name, age, complaint, **waiting time** ("12 min"), and a **status chip with text** (Waiting / Called / Emergency / Needs help; plus "65+" for elderly). Actions: Done, ✏️ Name, Change dept.
-- Click a row → doctor summary panel.
+- Clicking a row opens the doctor summary panel.
 
 ## Display screen (waiting-hall TV)
 

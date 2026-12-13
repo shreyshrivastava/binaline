@@ -42,6 +42,8 @@ const EMERGENCY = [
   /heart ?attack|cardiac arrest|dil ka daura|too many (pills|tablets)|(bahut|saari|sari|zyada|jyada|kai|kayi).{0,12}(tablets?|goliy?\w*|pills?).{0,6}kha|(zeher|zahar|zehar|poison|keetnashak|pesticide).{0,15}(kha|pi|piya|drank|drink|swallow|liya|li\b|took)|(drank|took|swallowed|kha liya|pi liya).{0,12}(poison|zeher|zahar|pesticide)|over ?dose|goliy?a?a?n kha (li|liya|li hai)|(throat|gala|gale|tongue|jeebh|honth|lips?) (is |me |mein )?(swell|sooj)|swelling in (my |the )?throat|stiff neck|neck (is )?stiff|gardan (akad|jakad)/, // added after a guardrail check: these were missed
   /seen[ae] (me|mein|mai)?\s*dard|chhaa?ti (me|mein)?\s*dard|chest pain|chest (is )?pain|\bchest\b.{0,15}(pain|ache|hurt|paining|tight)|(pain|ache|hurts?|tightness) in (my |the )?chest/,
   /saa?ns(e|ei|o)?n? (bahut |jaldi |zor se |jor se )?(nahi|lene|phool|fool|ph?ool|ruk|chadh|tez|tej|fast|jaldi jaldi)|saans ki takleef|breath|breathless|can'?t breathe/,
+  // Whisper mishears "saans tez chal rahi" as "jaans teer chal rahi" or "saans de chal rahi": any word between saans and chal rahi counts, unless it says breathing is fine
+  /\b[sj]aa?ns(e|ei|o)?n? (?!(theek|thik|sahi|normal|aaram)\b)\w+ chal (rahi|raha|rahe)/,
   /dil baith|dil (ki )?dhadkan (bahut )?tez|dum ghut|saans ghut|seene (me|mein) (jakdan|bhaari|dabav)|aankhon ke aage andhera|behosh|faint|unconscious|chakkar (aa ?kar|aake|aa ke|kha ?kar|khake) gir/,
   /lakwa|laqwa|stroke|muh tedha|face (is )?droop|slurred|\bsunn\b|sunn? pad|bolne (me|mein) (dikkat|takleef|pareshani)|zubaan (ladkhada|lad)|(haath|pair|haath pair) (sunn|kaam nahi)|ek taraf (ka )?(haath|hissa) (kaam nahi|sunn)/,
   /bahut (zyaa?da )?khoon|khoon bah|khoon (ruk nahi|band nahi)|heavy bleeding|bleeding (a lot|heavily|won'?t stop)/,
@@ -143,7 +145,7 @@ export function nameSpell(n) {
 
 // The "LLM": transcript -> structured JSON
 // Words that can't be a name when a patient opens with 1 to 3 words (greetings, fillers, half-said complaints)
-const NOT_A_NAME = /\b(mahil\w*|purush\w*|female|male|aurat|aadmi|ladka|ladki|hai|hain|nahi|nahin|haan|ha|kya|mujhe|mera|meri|mere|dard|problem|takleef|taklif|theek|thik|pata|kuch|hello|hi|namaste|namaskar|ok|okay|sir|madam|doctor|please|bimar|bimaar|achha|accha|aata|aati|hota|hoti|lagta|lagti|raha|rahi|banti|ho|tha|thi|yes|no|thanks|thank|help|staff|bhai|didi|aunty|uncle|h+m+|u+m+|u+h+|a+h+|o+h+|e+r+m*|a+|arey?|abhi|bas|wo|woh|yeh|ye|not|sure|idea|know|dont|don|maloom|malum|samajh|nothing|maybe|shayad)\b/;
+const NOT_A_NAME = /\b(me|and|i|my|is|am|mahil\w*|purush\w*|female|male|aurat|aadmi|ladka|ladki|hai|hain|nahi|nahin|haan|ha|kya|mujhe|mera|meri|mere|dard|problem|takleef|taklif|theek|thik|pata|kuch|hello|hi|namaste|namaskar|ok|okay|sir|madam|doctor|please|bimar|bimaar|achha|accha|aata|aati|hota|hoti|lagta|lagti|raha|rahi|banti|ho|tha|thi|yes|no|thanks|thank|help|staff|bhai|didi|aunty|uncle|h+m+|u+m+|u+h+|a+h+|o+h+|e+r+m*|a+|arey?|abhi|bas|wo|woh|yeh|ye|not|sure|idea|know|dont|don|maloom|malum|samajh|nothing|maybe|shayad)\b/;
 
 // Speech-to-text writes English numbers in Hindi script ("ट्वेंटी एटीएस") or adds a trailing a ("अट्ठाईसा")
 const SPOKEN_NUM = [[/\bt[wv]?[ae]nti\b/g, 'twenty'], [/\bthart[iy]\b/g, 'thirty'], [/\bfort[iy]\b/g, 'forty'], [/\bfift[iy]\b/g, 'fifty'], [/\bsikst[iy]\b/g, 'sixty'],
@@ -210,6 +212,7 @@ export function extract(text, asking = null) {
     : /\b(purush\w*|aadmi|mard|male|mel|mil|meil|man|gents|ladka|boy|beta|bete|son)\b/.test(g) ? 'M'
     : asking === 'gender' && /^(f|female)$/.test(g) ? 'F' : null;
 
+  if (out.name && /^((me|my|and|i|is|am|the|a)\s*)+$/i.test(out.name.trim())) out.name = null; // Whisper heard "my name is" as "Me and I"
   if (out.name && /^(h+m+|u+m+|a+h*|o+h*|e+h*|ha+n*|hu+|uh+|er+|mm+|ji|haa?n ji|kya|ok|okay|hello|hi)$/i.test(out.name.trim())) out.name = null; // fillers and noise are not names
   out.confidence = out.symptoms.length ? 0.9 : /dard|pain|takleef|problem|paining/.test(c) ? 0.4 : out.emergency ? 0.95 : 0.2;
   return out;
@@ -752,6 +755,7 @@ export function checkLine(line, lang, key, said, reply = false) {
     && !/\bmain\b[^.?!]*\b(karta|sakta|raha|deta|leta|jaata|aata|samajhta|bhejta|bulata) hoon\b/i.test(t) // Seva is female: "karti hoon", never "karta hoon"
     && !/\b(aapka|bachche ka|unka|uska|tumhara|apka) (age|umar|umr|takleef|taklif)\b|\b(aapki|bachche ki|unki|uski|tumhari|apki) (naam|nam|name)\b/i.test(t) // Hindi gender: aapki umar, aapka naam
     && (t.match(/[.?!]/g) || []).length <= 3
+    && !(lang === 'en' && /\b(aap\w*|naam|kya|hai|kab|se|umar|umr|takleef|bataiye|batayiye|ji|kitn\w*|mera|meri)\b/i.test(t)) // English tab: the model once asked "Aapka naam kya hai?"
     && /^[\x20-\x7E]+$/.test(t) // Roman letters only: Hindi is shown and spoken from Roman text
     && !ADVICE_WORDS.test(t) && !/\d/.test(t)
     && !/\b(purush|mahila|male|female|ladka|ladki|aurat|admi|gender)\b/i.test(t) // gender is only asked with the fixed line; the model once wrote "yeh purush ke liye kab se hai?"

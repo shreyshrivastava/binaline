@@ -4,9 +4,9 @@
 
 Bina Line puts a voice receptionist called Seva at the front desk of an Indian hospital OPD. A patient tells her what's wrong in Hindi, English or Hinglish. She checks for emergency signs first, asks only for what's missing (name, age, gender, how long), reads it back, sends the patient to the right department and gives them a token with a time. Nobody fills in a form, installs an app or stands in the queue. "Bina line" means "without a line".
 
-It runs on one computer inside the hospital. Speech-to-text, the AI model and the voice all run locally, with no internet, no API keys and no per-patient fees.
+It runs on one computer inside the hospital. Speech-to-text, the AI model and the voice all run locally, with no internet, no API keys and no per-patient fees. Only the two backups, Chrome's speech recogniser and Chrome's voice, need an internet connection, and they are used only when the local ones are down.
 
-[Demo video (3 min)](https://youtu.be/jdy2ykBI3KU) · [25-second showcase](docs/Bina_Line_Showcase.mp4) · [Pitch deck](docs/Bina_Line_Pitch_Deck.pdf)
+[25-second showcase](docs/Bina_Line_Showcase.mp4) · [Pitch deck](docs/Bina_Line_Pitch_Deck.pdf)
 
 | A booking in Hindi | The token | An emergency |
 |---|---|---|
@@ -68,13 +68,13 @@ Forgot the admin password? **Forgot the admin password?** on the staff login tak
 | Speak | Kokoro voice on this computer | Chrome's voice |
 | Queue | SQLite queue server, live to the staff screen and hall TV | Kiosk can't save: Seva sends the patient to the counter |
 
-**The rules decide, the model only talks.** Emergencies, symptoms, departments, doctors and who is in today come from tested rules (`src/engine.js`). We kept the model out of those decisions after a small model invented symptoms in 5 of 9 sentences that had none. Gemma may fill in a missing name, age or duration and make Seva sound natural. Every line it writes passes a check before she says it (no medicine, no diagnosis, no invented facts, the right question). If a line fails or takes longer than 2.5 s, she says her fixed line instead. The read-back, token, emergency and handover are always fixed text.
+**What the rules decide and what the model does.** Emergencies, symptoms, departments, doctors and who is in today come from tested rules (`src/engine.js`). We kept the model out of those decisions after a small model invented symptoms in 5 of 9 sentences that had none. Gemma may fill in a missing name, age or duration and make Seva sound natural. Every line it writes passes a check before she says it (no medicine, no diagnosis, no invented facts, the right question). If a line fails or takes longer than 2.5 s, she says her fixed line instead. The read-back, token, emergency and handover are always fixed text.
 
 **Emergencies come first.** Chest pain, breathlessness, fainting, stroke signs, heavy bleeding, pregnancy with pain or bleeding and similar signs bring up a full red screen and alert staff, on every turn.
 
 **Handing over to a person.** Seva passes the patient to staff if they ask for a person, if a hospital question isn't in her knowledge base, if they're unsure or change the complaint twice, or if she still can't tell what's wrong. Handed-over patients keep their place in arrival order.
 
-**A call ends like a call.** After the token Seva says goodbye ("धन्यवाद, आपका दिन शुभ हो"), stops listening, and the screen clears after 30 seconds for the next patient. An **End conversation** button stops her at any time.
+**Ending the conversation.** After the token Seva says goodbye ("धन्यवाद, आपका दिन शुभ हो"), stops listening, and the screen clears after 30 seconds for the next patient. An **End conversation** button stops her at any time.
 
 **Privacy.** Patient audio never leaves the computer, and transcripts are never logged. The hall TV only gets token numbers and departments, never names or complaints. Records are deleted when the OPD day changes. Passwords follow NIST SP 800-63B: at least 12 characters, checked against common passwords, no forced symbols or expiry. They're stored hashed (scrypt), and five wrong tries lock login for a minute. Each staff member has their own login and can't change settings, and an activity log keeps for a year who called, moved or closed which token (token numbers only, no names).
 
@@ -86,7 +86,7 @@ The standards and rules we followed (NIST passwords, CERT-In, DPDP, medical safe
 
 **Speech-to-text.** On 60 real Hindi recordings from Google's FLEURS test set (4 CPU threads), the model we use, vasista22/whisper-hindi-small, got 9.1% of words wrong at 0.8 s per answer. Plain Whisper small got 40% wrong. FLEURS is read speech, so treat this as a best case for a noisy OPD.
 
-**Emergency detection.** On a test set never used to tune anything, the rules still give a normal token to **9 of 12 emergencies** phrased in ways nobody wrote down. That's why Bina Line is a registration aid that sits next to triage staff, not a triage system. Run it yourself:
+**Emergency detection.** On a test set never used to tune anything, the rules still give a normal token to **9 of 12 emergencies** phrased in ways nobody wrote down. So Bina Line is a registration aid that works alongside triage staff, and it doesn't replace triage. To run the test yourself:
 
 ```bash
 node eval/emergency.mjs ./emergency-heldout2.json
@@ -123,4 +123,4 @@ The test suites run in plain Node, then the queue server checks. They cover conv
 
 Code: MIT ([LICENSE](LICENSE)). Kokoro-82M, vasista22/whisper-hindi-small and the Qwen2.5 fallback model: Apache 2.0. Whisper base.en: MIT.
 
-Gemma 3 (4B) is under the [Gemma Terms of Use](https://gemma.ai/resources/terms/) ([NOTICE](NOTICE)). Its use policy bans unlicensed medical practice and automated healthcare decisions without a human. Bina Line stays clear of both: the model never diagnoses, advises or routes, and every registration goes to staff. A hospital that wants no use policy can set `OLLAMA_MODEL=qwen2.5:1.5b`. This is our reading, not legal advice.
+Gemma 3 (4B) is under the [Gemma Terms of Use](https://gemma.ai/resources/terms/) ([NOTICE](NOTICE)). Its use policy bans unlicensed medical practice and automated healthcare decisions without a human. Bina Line does neither: the model never diagnoses, advises or routes, and every registration goes to staff. A hospital that wants no use policy can set `OLLAMA_MODEL=qwen2.5:1.5b`. This is our reading, not legal advice.
