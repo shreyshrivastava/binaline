@@ -19,6 +19,8 @@ export const KB = [
     hi: 'Khoon ki jaanch ka lab pehli manzil par, kamra 12 mein hai. Sample subah 8 se 11 baje tak lete hain.', en: 'The blood test lab is on the first floor, room 12. Samples are taken from 8 to 11 AM.', hinglish: 'Blood test lab first floor par, room 12 mein hai. Sample morning 8 se 11 baje tak lete hain.' },
   { id: 'xray', keys: [/x ?ray|xray|ultrasound|sonography/, /kahan|kaha|where|kidhar|kab|room|hota/],
     hi: 'X-ray aur ultrasound ground floor par, kamra 5 mein hote hain. Doctor ki parchi saath laaiye.', en: 'X-ray and ultrasound are on the ground floor, room 5. Bring the doctor\'s slip.', hinglish: 'X-ray aur ultrasound ground floor par, room 5 mein hote hain. Doctor ki parchi saath laaiye.' },
+  { id: 'no_mri_ct', keys: [/\bmri\b|em ?aar ?aai|ct ?scan|city ?scan|siti ?scan|\bct\b/, /hai|hota|hoti|milega|milegi|kahan|kaha|kidhar|where|is there|available|do you|free|kya/],
+    hi: 'Is aspataal mein MRI aur CT skain ki suvidha nahin hai. Zaroorat ho to doctor aapko doosare aspataal bhejenge.', en: 'This hospital does not have MRI or CT scan. If you need one, the doctor will refer you to another hospital.', hinglish: 'Is hospital mein MRI aur CT scan nahi hota. Zaroorat ho to doctor aapko doosre hospital refer karenge.' },
   { id: 'emergency_where', keys: [/emergency|casualty|aapatkaal/, /kahan|kaha|where|kidhar|ward|gate/],
     hi: 'Emergency ward main gate ke bilkul saamne hai, 24 ghante khula.', en: 'The emergency ward is right opposite the main gate, open 24 hours.', hinglish: 'Emergency ward main gate ke bilkul saamne hai, 24 hours open.' },
   { id: 'water_toilet', keys: [/paani|pani|water|toilet|shauchalay|bathroom|washroom/, /kahan|kaha|where|kidhar|hai/],

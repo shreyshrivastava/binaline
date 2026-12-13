@@ -243,6 +243,7 @@ export const SAY = {
     risk: 'Yeh zaroori lag raha hai. Karmchaari ko abhi bula rahi hoon. Poochtaachh khidki par jaaiye, ya yahin rukiye.',
     help: 'Maaf kijiye, samajh nahin paayi. Karmchaari ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka jawaab mere paas nahin hai. Karmchaari ko bula rahi hoon, woh bata denge.',
+    vision: 'Sir dard ke saath dhundhla dikhna ho, to staff aapko pehle dekhenge. Main karmchaari ko bula rahi hoon.',
     readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} saal, ${f.symptomsHi} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
     bye: 'Dhanyavaad, aapka din shubh ho.',
     token: (t) => `Aapka number ${t.token} hai, ${DEPT_HI[t.dept] || t.dept} mein. Lagbhag ${t.timeHi} aaiye. Saamne lage parde par apna number dekhte rahiye.`,
@@ -273,6 +274,7 @@ export const SAY = {
     risk: "That sounds important. I'm calling staff now. Go to the counter, or wait here.",
     help: "Sorry, I didn't get that. I'm calling a staff member to help you.",
     handoff: "I don't know that for sure. I'm calling a staff member who can tell you.",
+    vision: "With a headache and blurred vision, a staff member should see you first. I'm calling one now.",
     readback: (f) => `${f.name}, ${f.genderEn ? f.genderEn + ', ' : ''}${f.age}, ${f.symptomsEn} ${/^(since|for)\b/i.test(f.duration) ? '' : 'for '}${f.duration}. Is that right?`,
     bye: 'Thank you, take care.',
     token: (t) => `Your token is ${t.token}, for ${t.dept}. Please come around ${t.timeEn}. Watch for your number on the screen.`,
@@ -303,6 +305,7 @@ export const SAY = {
     risk: 'Yeh important lag raha hai. Staff ko abhi bula rahi hoon. Counter par jaaiye, ya yahin rukiye.',
     help: 'Sorry, samajh nahi paayi. Staff ko bula rahi hoon, woh aapse baat karenge.',
     handoff: 'Iska pakka answer mere paas nahi hai. Staff ko bula rahi hoon, woh bata denge.',
+    vision: 'Headache ke saath blurred vision ho, to staff aapko pehle dekhenge. Main staff ko bula rahi hoon.',
     readback: (f) => `${f.name} ji, ${f.genderHi ? f.genderHi + ', ' : ''}${f.age} years, ${f.symptomsMix} ${durSe(f.duration)}. Kya yeh jaankari sahi hai?`,
     bye: 'Dhanyavaad, aapka din shubh ho.',
     token: (t) => `Aapka token ${t.token} hai, ${t.dept} mein. Around ${t.timeHi} aaiye. Screen par apna number check karte rahiye.`,
@@ -496,6 +499,9 @@ function turn0(prev, text, parsed = null) {
   if (!c) return fail(s, SAY[s.lang].noise);
   if ((asking === null || asking === 'symptoms') && s.stage !== 'confirm' && RISK.test(c.replace(/blood (test|report|sample|group)|khoon (ki )?(jaa?nch|test|report)|(dil|heart) (ki |ka )?(jaa?nch|checkup|check up|test|ecg)/g, ''))) return { ...s, stage: 'help', say: SAY[s.lang].risk, event: 'risk', f: { ...s.f, raw: text } };
   if (HUMAN.test(c)) return { ...s, stage: 'help', say: SAY[s.lang].human, event: 'asked_human' };
+  // headache with blurred or double vision can be a stroke or very high blood pressure warning: staff check first, not a normal booking
+  if ((asking === null || asking === 'symptoms') && s.stage !== 'confirm' && /sir ?dard|sar ?dard|headache|sir (me|mein) dard/.test(c) && /blurr?(ed|y)? (vision|dikh)|dhundh?a?la|dhundh?a?li|double (vision|dikh)|do do dikh|dikhna kam|kam dikh|nazar (kam|dhundh?)|vision (blur|kam)/.test(c))
+    return { ...s, stage: 'help', say: SAY[s.lang].vision, event: 'vision_warning' };
   if (!x.symptoms.length && !x.emergency) {
     const kind = Object.keys(SMALL).find((k) => SMALL[k].test(c));
     const off = !kind && s.stage !== 'ask_name' && OFFTOPIC.test(c) && !QUESTION_HOSPITAL.test(c);

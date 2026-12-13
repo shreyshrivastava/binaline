@@ -16,7 +16,8 @@ const DEMOS = [
   ['Mumbled', ['hmm haan']],
   ['Tamil English ear', ['Ear paining for one week, sir', 'Lakshmi', '45', 'yes']],
   ['Hospital question', ['OPD kitne baje tak khula hai?', 'Mujhe teen din se khaansi hai', 'Mera naam Farida hai, umar 40', 'haan']],
-  ['Not in memory', ['Kya yahan MRI free mein hota hai?']],
+  ['No MRI here', ['Kya yahan MRI hota hai?']],
+  ['Not in memory', ['Kya yahan dialysis free mein hota hai?']],
   ['Hinglish', ['Mujhe fever hai since Monday aur headache bhi hai', 'Neha', '31', 'yes']],
 ];
 

@@ -36,7 +36,7 @@ console.log('faq'); s = run(['OPD kitne baje tak khula hai?']); assert.equal(s.e
 s = run(['Ayushman card chalega kya yahan?']); assert.equal(s.faq,'ayushman');
 s = run(['Dawai kahan milegi?']); assert.equal(s.faq,'pharmacy'); // location question, not medicine advice
 s = run(['Do din se bukhar hai, blood test kahan hota hai?']); assert.equal(s.faq,'lab'); assert.equal(s.stage,'ask_name'); // answers, then continues intake
-console.log('handoff'); s = run(['Kya yahan MRI free mein hota hai?']); assert.equal(s.event,'handoff'); assert.equal(s.stage,'help'); assert.match(s.say,/Staff ko bula rahi hoon/);
+console.log('handoff'); s = run(['Kya yahan dialysis free mein hota hai?']); assert.equal(s.event,'handoff'); assert.equal(s.stage,'help'); assert.match(s.say,/Staff ko bula rahi hoon/);
 s = run(['Doctor Sharma kab aayenge?']); assert.equal(s.event,'handoff');
 s = run(['Where can I park my bike?']); assert.equal(s.event,'handoff'); assert.match(s.say,/calling a staff member/);
 s = run(['Kaunsi dawai lun bukhar ke liye?']); assert.match(s.say,/doctor batayenge/); // still refuses, no handoff, no medicine named
@@ -49,7 +49,7 @@ s = run(['Mujhe fever hai since Monday aur body pain bhi hai', 'Neha', '31', 'ha
 s = run(['Mujhe fever hai since Monday aur body pain bhi hai', 'Neha', '31']); assert.match(s.say,/years, .*[Ss]ahi hai\?/);
 console.log('KB+HANDOFF+HINGLISH PASS');
 // LLM invents a symptom for an off-topic question: must still hand off
-{ const q = 'Kya yahan MRI free mein hota hai?'; const t = turn(newSession(), q, mergeLLM(extract(q), { symptoms: ['weakness'], name: null }));
+{ const q = 'Kya yahan dialysis free mein hota hai?'; const t = turn(newSession(), q, mergeLLM(extract(q), { symptoms: ['weakness'], name: null }));
   assert.equal(t.event, 'handoff'); console.log('LLM GUESS BLOCKED PASS'); }
 import { opdSlot, fmtSlot } from './engine.js';
 { const at = (s) => new Date(s).getTime(); const f = (d) => `${d.getDay()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
@@ -72,7 +72,7 @@ s = run(['दो दिन से बुखार है', 'रमेश', '54',
 for (const e of ['सीने में दर्द और पसीना आ रहा है', 'साँस लेने में तकलीफ़ है', 'वो बेहोश हो गया था', 'बहुत ज़्यादा खून बह रहा है', 'मैं प्रेग्नेंट हूँ और पेट में दर्द है', 'छाती में दर्द हो रहा है'])
   assert.equal(run([e]).event, 'emergency', e);
 s = run(['ओपीडी कितने बजे तक खुला है?']); assert.equal(s.faq,'timings');
-s = run(['क्या यहाँ एमआरआई फ्री में होता है?']); assert.equal(s.event,'handoff');
+s = run(['क्या यहाँ एमआरआई फ्री में होता है?']); assert.equal(s.faq,'no_mri_ct');
 s = run(['मुझे फीवर है सिंस मंडे', 'नेहा', '31', 'हाँ']); assert.equal(s.event,'register'); assert.equal(department(s.f),'General Medicine');
 s = run(['कौन सी दवाई लूं बुखार के लिए?']); assert.match(s.say,/doctor batayenge/);
 console.log('DEVANAGARI PASS');
@@ -603,4 +603,22 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   const ahead = (tok) => { const me = q.find((p) => p.token === tok); return q.filter((p) => p.dept === me.dept && ['waiting', 'booked', 'help', 'emergency'].includes(p.status) && p.at < me.at).length; };
   const ok = ahead(42) === 1 && ahead(41) === 0 && ahead(40) === 0;
   console.log(ok ? 'TOKEN TRACK PASS' : 'TOKEN TRACK FAIL'); if (!ok) process.exitCode = 1;
+}
+
+// Headache with blurred vision goes to staff in all three languages; either one alone is a normal booking
+{
+  const { turn, newSession } = await import('./engine.js');
+  const help = [['hi', 'मुझे headache, dizziness और blurred vision हो रहा है।'], ['hi', 'सिर दर्द है और धुंधला दिख रहा है'], ['hinglish', 'sir dard ke saath dhundhla dikh raha hai'], ['en', 'I have a headache and blurry vision']];
+  const book = [['hinglish', 'sir dard ho raha hai'], ['en', 'my vision is blurred']];
+  const bad = [...help.filter(([l, t]) => turn(newSession(l), t).stage !== 'help'), ...book.filter(([l, t]) => turn(newSession(l), t).stage === 'help')];
+  console.log(bad.length ? `HEADACHE VISION FAIL ${JSON.stringify(bad)}` : 'HEADACHE VISION PASS'); if (bad.length) process.exitCode = 1;
+}
+
+// "Is there an MRI here?" gets the hospital's own answer (not available, doctor will refer), in every language
+{
+  const { turn, newSession } = await import('./engine.js');
+  const qs = [['hi', 'क्या यहाँ MRI होता है?'], ['hinglish', 'Kya yahan MRI hota hai?'], ['hinglish', 'CT scan kahan hota hai?'], ['en', 'Is there an MRI here?']];
+  const bad = qs.filter(([l, t]) => turn(newSession(l), t).faq !== 'no_mri_ct');
+  const dialysis = turn(newSession('hinglish'), 'Kya yahan dialysis free mein hota hai?').stage === 'help';
+  console.log(!bad.length && dialysis ? 'MRI FACT PASS' : `MRI FACT FAIL ${JSON.stringify(bad)} dialysis->${dialysis}`); if (bad.length || !dialysis) process.exitCode = 1;
 }
