@@ -41,7 +41,7 @@ const SYMPTOMS = [
 const EMERGENCY = [
   /heart ?attack|cardiac arrest|dil ka daura|too many (pills|tablets)|(bahut|saari|sari|zyada|jyada|kai|kayi).{0,12}(tablets?|goliy?\w*|pills?).{0,6}kha|(zeher|zahar|zehar|poison|keetnashak|pesticide).{0,15}(kha|pi|piya|drank|drink|swallow|liya|li\b|took)|(drank|took|swallowed|kha liya|pi liya).{0,12}(poison|zeher|zahar|pesticide)|over ?dose|goliy?a?a?n kha (li|liya|li hai)|(throat|gala|gale|tongue|jeebh|honth|lips?) (is |me |mein )?(swell|sooj)|swelling in (my |the )?throat|stiff neck|neck (is )?stiff|gardan (akad|jakad)/, // added after a guardrail check: these were missed
   /seen[ae] (me|mein|mai)?\s*dard|chhaa?ti (me|mein)?\s*dard|chest pain|chest (is )?pain|\bchest\b.{0,15}(pain|ache|hurt|paining|tight)|(pain|ache|hurts?|tightness) in (my |the )?chest/,
-  /saa?ns (nahi|lene|phool|fool|ph?ool|ruk|chadh|tez)|saans ki takleef|breath|breathless|can'?t breathe/,
+  /saa?ns(e|ei|o)?n? (bahut |jaldi |zor se |jor se )?(nahi|lene|phool|fool|ph?ool|ruk|chadh|tez|tej|fast|jaldi jaldi)|saans ki takleef|breath|breathless|can'?t breathe/,
   /dil baith|dil (ki )?dhadkan (bahut )?tez|dum ghut|saans ghut|seene (me|mein) (jakdan|bhaari|dabav)|aankhon ke aage andhera|behosh|faint|unconscious|chakkar (aa ?kar|aake|aa ke|kha ?kar|khake) gir/,
   /lakwa|laqwa|stroke|muh tedha|face (is )?droop|slurred|\bsunn\b|sunn? pad|bolne (me|mein) (dikkat|takleef|pareshani)|zubaan (ladkhada|lad)|(haath|pair|haath pair) (sunn|kaam nahi)|ek taraf (ka )?(haath|hissa) (kaam nahi|sunn)/,
   /bahut (zyaa?da )?khoon|khoon bah|khoon (ruk nahi|band nahi)|heavy bleeding|bleeding (a lot|heavily|won'?t stop)/,

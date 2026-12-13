@@ -633,3 +633,12 @@ for (const [want, lang, t] of C) { const s = turn(newSession(lang), t); const go
   const bad = cases.filter(([f, t, want]) => priority(f, t) !== want);
   console.log(bad.length ? `PRIORITY FAIL ${JSON.stringify(bad)}` : 'PRIORITY PASS'); if (bad.length) process.exitCode = 1;
 }
+
+// Fast breathing is an emergency however it's written: तेज or तेज़, साँस or साँसें, Hinglish or English
+{
+  const { turn, newSession } = await import('./engine.js');
+  const qs = [['hi', 'साँस तेज चल रही है'], ['hi', 'सांस तेज़ चल रही है'], ['hi', 'मेरी साँसें तेज़ चल रही हैं'], ['hi', 'साँस बहुत तेज चल रही है'],
+    ['hinglish', 'saans tej chal rahi hai'], ['hinglish', 'saansein jaldi jaldi chal rahi hain'], ['en', 'I am breathing very fast']];
+  const bad = qs.filter(([l, t]) => turn(newSession(l), t).stage !== 'emergency');
+  console.log(bad.length ? `FAST BREATHING FAIL ${JSON.stringify(bad)}` : 'FAST BREATHING PASS'); if (bad.length) process.exitCode = 1;
+}
